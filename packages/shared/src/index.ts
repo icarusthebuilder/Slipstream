@@ -353,3 +353,4 @@ export interface Methodology {
   exitScoreFormula: string
   assumptions: string[]
 }
+export { summarizeAccuracy } from './accuracy.ts'

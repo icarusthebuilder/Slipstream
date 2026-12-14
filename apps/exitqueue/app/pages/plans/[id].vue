@@ -7,7 +7,7 @@ import Attribution from '~/components/Attribution.vue'
 import EventTimeline, { type TimelineItem } from '~/components/EventTimeline.vue'
 import OrdersTable from '~/components/OrdersTable.vue'
 import PageState from '~/components/PageState.vue'
-import StatTile from '~/components/StatTile.vue'
+import PlanPriceLevels from '~/components/PlanPriceLevels.vue'
 import { pct, price, usd } from '~/utils/format.ts'
 import { signAndSubmit, type ActionResult } from '~/utils/swap.ts'
 import { useApi } from '~/composables/useApi.ts'
@@ -17,7 +17,13 @@ definePageMeta({ title: 'Plan', walletOnly: true })
 
 const route = useRoute()
 const id = String(route.params.id)
-const plan = useApi(() => api<Plan>(`/plans/${id}`))
+const snapshot = import.meta.dev && route.query.market === 'demo' && id.startsWith('demo-')
+  ? (await import('~/utils/demoTokenDetail.ts')).createDemoTokenDetail(id.slice(5)) : null
+const preview = import.meta.dev && snapshot ? (await import('~/utils/demoPlan.ts')).previewActivePlan(snapshot, useState<Plan | undefined>(`demo-plan:${snapshot.header.mint}`).value) : null
+const plan = useApi(async () => preview ?? api<Plan>(`/plans/${id}`))
+const monitor = ref<HTMLElement | null>(null)
+usePageReveal(monitor)
+const signedPercent = (value: number) => pct(value, { signed: true })
 const p = computed(() => plan.data.value)
 const livePrice = ref<number | null>(null)
 const live = ref<TimelineItem[]>([])
@@ -48,7 +54,7 @@ const timeline = computed<TimelineItem[]>(() => {
 })
 
 let n = 0
-useSse(`/api/v1/plans/${id}/events`, {
+if (!preview) useSse(`/api/v1/plans/${id}/events`, {
   'price.tick': (d) => (livePrice.value = d.priceUsd),
   'guard.alert': (d) => {
     live.value.unshift({
@@ -70,6 +76,7 @@ useSse(`/api/v1/plans/${id}/events`, {
 const message = (err: unknown) => (err instanceof ApiRequestError ? err.message : err instanceof Error ? err.message : String(err))
 
 async function exitNow() {
+  if (preview || busy.value) return
   busy.value = 'exit'
   error.value = ''
   try {
@@ -87,7 +94,7 @@ async function exitNow() {
 }
 
 async function tighten() {
-  if (!newStop.value) return
+  if (preview || busy.value || !newStop.value) return
   busy.value = 'tighten'
   error.value = ''
   try {
@@ -103,50 +110,50 @@ async function tighten() {
 
 <template>
   <PageState :loading="plan.loading.value && !p" :error="plan.error.value">
-    <div v-if="p">
-      <NuxtLink :to="`/t/${p.mint}`" class="text-sm text-muted hover:text-ink">← {{ p.symbol }} exit analysis</NuxtLink>
-      <div class="mt-2 flex flex-wrap items-center justify-between gap-3">
-        <h1 class="text-2xl font-bold">
-          {{ p.symbol }} plan
-          <span class="chip ml-2 align-middle">{{ p.mode === 'paper' ? 'Paper' : 'Live' }}</span>
-          <span class="chip ml-1 align-middle">{{ statusText[p.status] }}</span>
-        </h1>
-        <button v-if="p.status === 'active'" class="btn btn-danger" :disabled="busy !== ''" @click="exitNow">
-          {{ busy === 'exit' ? (p.mode === 'live' ? 'Approve in your wallet…' : 'Selling…') : 'Exit now' }}
-        </button>
-      </div>
+    <div v-if="p" ref="monitor" class="plan-monitor">
+      <ArtworkCover class="monitor-cover" data-reveal>
+        <div>
+          <NuxtLink :to="{path: `/t/${p.mint}`, query: preview ? { market: 'demo' } : {}}" class="text-sm underline">Back to {{ p.symbol }} analysis</NuxtLink>
+          <h1>{{ p.symbol }} exit plan</h1>
+          <div class="flex flex-wrap gap-2">
+            <span class="chip">{{ p.mode === 'paper' ? 'Paper' : 'Live' }}</span>
+            <span class="chip">{{ statusText[p.status] }}</span><DemoDataLabel v-if="preview" />
+          </div>
+        </div>
+        <PriceQuote class="monitor-quote" :value="mark">
+          <p>PnL <b><CountingValue :value="pnl" :format="signedPercent" /></b></p>
+          <div class="quote-foot"><span>Position <b>{{ usd(p.sizeUsd) }}</b></span><span>Entry <b>{{ price(p.entryPriceUsd) }}</b></span></div>
+        </PriceQuote>
+      </ArtworkCover>
+      <PlanPriceLevels :plan="p" :mark="mark" />
       <p v-if="error" class="mt-3 rounded-lg border border-critical p-3 text-sm" role="alert">{{ error }}</p>
-
-      <section class="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-5">
-        <StatTile label="Size" :value="usd(p.sizeUsd)" />
-        <StatTile label="Entry" :value="price(p.entryPriceUsd)" />
-        <StatTile label="Price now" :value="price(mark)" :note="livePrice ? 'live' : undefined" />
-        <StatTile label="PnL" :value="pct(pnl, { signed: true })" />
-        <StatTile label="Stop" :value="price(p.slTriggerPriceUsd)" />
-      </section>
-
       <div class="mt-4 grid gap-4 lg:grid-cols-5">
-        <section class="card min-w-0 lg:col-span-3">
+        <section class="card min-w-0 lg:col-span-3" data-reveal>
           <h2 class="font-semibold">Orders</h2>
           <div class="mt-2"><OrdersTable :orders="p.orders" /></div>
-          <p v-if="p.mode === 'live'" class="mt-3 text-xs text-faint">Live stops and take-profits are watched by ExitQueue, not resting on-chain orders: when one triggers you get an alert here and sign the exit.</p>
-          <form v-if="p.status === 'active'" class="mt-4 flex flex-wrap items-end gap-2" @submit.prevent="tighten">
+          <p v-if="p.mode === 'live'" class="mt-3 text-xs text-faint">Slipstream monitors your stop and take-profit levels. When a level triggers, an alert appears here. Sign the exit swap in your wallet to sell.</p>
+          <form v-if="!preview && p.status === 'active'" class="mt-4 flex flex-wrap items-end gap-2" @submit.prevent="tighten">
             <label class="block">
               <span class="text-xs text-muted">Move the stop up to (USD price)</span>
               <input v-model.number="newStop" type="number" step="any" min="0" class="input num mt-1 w-48" :placeholder="p.slTriggerPriceUsd ? String(p.slTriggerPriceUsd.toPrecision(4)) : ''" />
             </label>
-            <button class="btn" type="submit" :disabled="!newStop || busy !== ''">Tighten stop</button>
+            <button class="btn btn-primary" type="submit" :disabled="!newStop || busy !== ''">Tighten stop</button>
           </form>
+          <button v-if="!preview && p.status === 'active'" class="btn btn-danger mt-4" :disabled="busy !== ''" @click="exitNow">
+            {{ busy === 'exit' ? (p.mode === 'live' ? 'Approve in your wallet?' : 'Selling?') : 'Exit now' }}
+          </button>
         </section>
-        <section class="card min-w-0 lg:col-span-2">
+        <section class="card monitor-guard min-w-0 lg:col-span-2" data-reveal>
           <h2 class="font-semibold">Guard</h2>
-          <p class="mt-1 text-xs text-faint">
+          <p class="mt-1 text-sm">
             Watches this token's pools for sells by top holders in profit. On an alert, paper stops tighten to 10% below the price automatically.
           </p>
-          <div class="mt-3"><EventTimeline :items="timeline" /></div>
+          <div class="guard-timeline mt-3"><EventTimeline :items="timeline" /></div>
         </section>
       </div>
-      <Attribution compact />
+      <Attribution v-if="!preview" compact />
     </div>
   </PageState>
 </template>
+
+<style scoped src="~/assets/css/plan-monitor.css"></style>

@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { scenarioNames } from '~/utils/scenarioNames.ts'
+import { ref, watch } from 'vue'
+import { usePageReveal } from '~/composables/usePageReveal.ts'
 import type { Methodology } from '@eq/shared'
 import { api } from '~/utils/client.ts'
 import Attribution from '~/components/Attribution.vue'
@@ -7,99 +10,104 @@ import { useApi } from '~/composables/useApi.ts'
 
 definePageMeta({ title: 'Methodology' })
 
-const m = useApi(() => api<Methodology>('/methodology'))
+const { data: model, loading, error } = useApi(() => api<Methodology>('/methodology'))
 const endpoints = [
   ['/onchain/networks/solana/tokens/{mint}', 'Price, FDV, liquidity, volume, decimals'],
   ['/onchain/networks/solana/tokens/{mint}/info', 'Mint / freeze authority, developer holding, holder distribution'],
   ['/onchain/networks/solana/tokens/{mint}/pools', 'Every pool: reserve, DEX, price; the liquidity map'],
-  ['/onchain/networks/solana/tokens/{mint}/top_holders?include_pnl_details=true', 'The exit queue: balances, unrealized PnL, labels'],
+  ['/onchain/networks/solana/tokens/{mint}/top_holders?include_pnl_details=true', 'Sell pressure: balances, unrealized PnL, labels'],
   ['/onchain/networks/solana/tokens/{mint}/top_traders', 'Realized profit, early-buyer labels'],
   ['/onchain/networks/solana/pools/{pool}/trades', 'Who sold in the last hour; guard alerts; accuracy samples'],
   ['/onchain/networks/solana/pools/{pool}/ohlcv/minute', '24h price line'],
   ['/onchain/simple/networks/solana/token_price/{mints}', 'Paper fills and live plan prices (batched)'],
   ['/onchain/networks/solana/trending_pools', 'Home page list and accuracy sampling'],
 ]
+const steps = [
+  ['Entry', 'Route the buy across pools.'],
+  ['Holder sales', 'Replay the first wave of selling.'],
+  ['Stop fill', 'Sell into the liquidity left.'],
+]
+const hero = ref<HTMLElement | null>(null)
+const guide = ref<HTMLElement | null>(null)
+usePageReveal(hero)
+usePageReveal(guide)
+watch(guide, (element) => {
+  if (!element) return
+  if (window.location.hash === '#exit-score') element.querySelector('#exit-score')?.scrollIntoView()
+}, { flush: 'post' })
 </script>
 
 <template>
-  <div class="max-w-3xl">
-    <h1 class="text-2xl font-bold">Methodology</h1>
-    <p class="mt-1 text-muted">Everything ExitQueue shows is computed from public on-chain data with the model below. Weights are versioned so results can be reproduced.</p>
-    <PageState :loading="m.loading.value" :error="m.error.value">
-      <div v-if="m.data.value" class="mt-6 space-y-6 text-sm">
-        <section class="card">
-          <h2 class="font-semibold">1. Pools</h2>
-          <p class="mt-1 text-muted">
-            Each pool is modelled as constant product (x·y = k) from its reported reserve, half on each side. Concentrated
-            pools (DLMM, CLMM, Orca) get {{ (m.data.value.depthFactorConcentrated * 100).toFixed(0) }}% of their reserve as
-            usable depth and are marked "approx.". Fees come from the DEX (default {{ m.data.value.defaultFeePct }}%). Sells
-            and buys route across all pools in small chunks, always to the best price. Dust pools and pools priced more than
-            15% from the main pool are left out.
-          </p>
-        </section>
-        <section class="card">
-          <h2 class="font-semibold">2. The exit queue</h2>
-          <p class="mt-1 text-muted">Each top holder gets a sell probability q = sigmoid(z), with z a weighted sum of:</p>
-          <div class="overflow-x-auto">
-            <table class="num mt-2 w-full">
-              <tbody>
-                <tr v-for="(v, k) in m.data.value.weights" :key="k" class="border-t border-rule"><td class="py-1">{{ k }}</td><td class="py-1 text-right">{{ v }}</td></tr>
-              </tbody>
-            </table>
+  <div class="method">
+    <div ref="hero">
+      <ArtworkCover variant="magenta" class="method-cover">
+        <div class="method-intro" data-reveal>
+          <h1>How Slipstream models an exit</h1>
+          <p>Follow a sell from entry to stop fill to see how pool depth and other holders affect your exit price.</p>
+        </div>
+        <ol class="method-flow" aria-label="Simulation sequence">
+          <li v-for="[stage, detail] in steps" :key="stage" data-reveal>
+            <strong>{{ stage }}</strong><span>{{ detail }}</span>
+          </li>
+        </ol>
+      </ArtworkCover>
+    </div>
+    <PageState :loading="loading" :error="error" loading-text="Loading model parameters…">
+      <div v-if="model" ref="guide" class="method-guide">
+        <section data-reveal>
+          <h2>First-wave sell pressure</h2>
+          <p>Each scenario sets the share of a seller’s probability-weighted holding sold ahead of your stop. Bias shifts the sell probability.</p>
+          <div class="method-scenarios">
+            <article v-for="scenario in model.scenarios" :key="scenario.scenario" :class="'wave-' + scenario.scenario">
+              <h3>{{ scenarioNames[scenario.scenario] }}</h3>
+              <strong><CountingValue :value="scenario.firstWaveShare * 100" :format="v => Math.round(v) + '%'" /></strong>
+              <PercentageBar :percentage="scenario.firstWaveShare * 100" fill-class="bg-[var(--wave)]" />
+              <dl><dt>Sell bias</dt><dd>{{ scenario.bias > 0 ? '+' : '' }}{{ scenario.bias }}</dd></dl>
+              <p>{{ scenario.description }}</p>
+            </article>
           </div>
-          <p class="mt-2 text-muted">Holders with q ≥ 0.5 sell before your stop. Pool and program accounts (label "LP") are excluded. Weights version <span class="num text-ink">{{ m.data.value.weightsVersion }}</span>.</p>
         </section>
-        <section class="card">
-          <h2 class="font-semibold">3. Scenarios</h2>
-          <ul class="mt-2 space-y-1 text-muted">
-            <li v-for="s in m.data.value.scenarios" :key="s.scenario">
-              <span class="font-semibold text-ink">{{ s.scenario }}</span>: {{ s.description }}
-              <span class="num text-faint">(bias {{ s.bias > 0 ? '+' : '' }}{{ s.bias }}, first wave sells {{ (s.firstWaveShare * 100).toFixed(0) }}% of their bag)</span>
-            </li>
-          </ul>
+        <section id="exit-score" data-reveal class="method-formula">
+          <h2>Exit Score</h2>
+          <p class="num">{{ model.exitScoreFormula }}</p>
         </section>
-        <section class="card">
-          <h2 class="font-semibold">4. The replay</h2>
-          <p class="mt-1 text-muted">
-            Buy your size through the pools. The sellers ahead of you sell their first wave; the price falls to your stop; then
-            your stop sells the whole position into what is left. Naive loss = the stop %. Realistic loss = what you'd actually
-            receive. Max safe size is a binary search for the largest size whose realistic loss stays within your limit.
-          </p>
-        </section>
-        <section class="card">
-          <h2 class="font-semibold">5. Exit Score</h2>
-          <p class="num mt-1 text-muted">{{ m.data.value.exitScoreFormula }}</p>
-        </section>
-        <section class="card">
-          <h2 class="font-semibold">6. Plans and the guard</h2>
-          <p class="mt-1 text-muted">
-            The stop trigger is solved by bisection so the realistic fill lands at your loss limit. Take-profits are split so each
-            tranche moves the price at most {{ m.data.value.trancheMaxImpactPct }}%. The guard reads each active plan's pool trades
-            every 30 seconds; a sell by the developer or a top holder over 100% in profit raises an alert and tightens paper stops.
-          </p>
-        </section>
-        <section class="card">
-          <h2 class="font-semibold">Assumptions</h2>
-          <ul class="mt-2 list-disc space-y-1 pl-5 text-muted">
-            <li v-for="a in m.data.value.assumptions" :key="a">{{ a }}</li>
-          </ul>
-        </section>
-        <section class="card">
-          <h2 class="font-semibold">Data sources</h2>
-          <div class="overflow-x-auto">
-            <table class="mt-2 w-full">
-              <tbody>
-                <tr v-for="[path, use] in endpoints" :key="path" class="border-t border-rule align-top">
-                  <td class="num py-1.5 pr-3 text-xs [overflow-wrap:anywhere]">{{ path }}</td>
-                  <td class="py-1.5 text-muted">{{ use }}</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-          <p class="mt-2 text-muted">Live swaps and the cross-check quote use Jupiter Swap v2 (<span class="num">/swap/v2/order</span>, <span class="num">/swap/v2/execute</span>).</p>
-          <Attribution compact />
-        </section>
+        <div class="method-spread">
+          <section data-reveal>
+            <h2>Pool depth</h2>
+            <p>Each pool follows x · y = k, with half its reported reserve on each side. Concentrated pools use {{ (model.depthFactorConcentrated * 100).toFixed(0) }}% of reported reserves as usable depth and are marked approximate.</p>
+            <p>Orders route in small chunks to the best available price. The model skips dust pools and pools priced more than 15% away from the main pool. The default fee is {{ model.defaultFeePct }}%.</p>
+          </section>
+          <section data-reveal>
+            <h2>Who sells first?</h2>
+            <p>Sell probability is q = sigmoid(z), where z combines the weights below. Holders with q ≥ 0.5 sell before your stop. Pool and program accounts are excluded.</p>
+            <details><summary>Model weights · {{ model.weightsVersion }}</summary>
+              <table><caption class="sr-only">Sell probability weights</caption><tbody>
+                <tr v-for="(weight, factor) in model.weights" :key="factor"><th scope="row">{{ factor }}</th><td>{{ weight }}</td></tr>
+              </tbody></table>
+            </details>
+          </section>
+          <section data-reveal>
+            <h2>The replay</h2>
+            <p>Slipstream routes your entry, simulates holder sales, then sells your position at the stop trigger into the remaining liquidity. A binary search finds the largest position whose estimated loss fits your target.</p>
+          </section>
+          <section data-reveal>
+            <h2>Plans and the guard</h2>
+            <p>The model searches for a stop trigger that meets your loss target. Each take-profit tranche moves the price by at most {{ model.trancheMaxImpactPct }}% in the simulation.</p>
+            <p>The guard checks pool trades every 30 seconds. A sale by the developer or a top holder over 100% in profit raises an alert and tightens paper stops.</p>
+          </section>
+          <section data-reveal>
+            <h2>Model reference</h2>
+            <details><summary>Assumptions</summary><ul><li v-for="assumption in model.assumptions" :key="assumption">{{ assumption }}</li></ul></details>
+            <details><summary>Data sources</summary>
+              <dl class="method-sources"><div v-for="[path, purpose] in endpoints" :key="path"><dt>{{ path }}</dt><dd>{{ purpose }}</dd></div></dl>
+              <p>Live swaps and cross-check quotes use Jupiter Swap v2 via /swap/v2/order and /swap/v2/execute.</p>
+              <Attribution compact />
+            </details>
+          </section>
+        </div>
       </div>
     </PageState>
   </div>
 </template>
+
+<style src="~/assets/css/methodology.css"></style>

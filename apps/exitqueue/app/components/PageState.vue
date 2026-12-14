@@ -11,7 +11,7 @@ defineProps<{ loading: boolean; error: ApiRequestError | null; empty?: boolean; 
     <span class="ml-2 align-middle">{{ loadingText ?? 'Loading…' }}</span>
   </div>
   <div v-else-if="error" class="card py-10 text-center">
-    <p class="text-lg font-semibold">{{ error.status === 404 ? 'Nothing here.' : "That didn't work." }}</p>
+    <p class="text-lg font-semibold">{{ error.status === 404 ? 'No results found.' : "Unable to load this view." }}</p>
     <p class="mt-2 text-muted">{{ error.message }}</p>
   </div>
   <p v-else-if="empty" class="py-12 text-center text-muted">{{ emptyText ?? 'No data yet.' }}</p>

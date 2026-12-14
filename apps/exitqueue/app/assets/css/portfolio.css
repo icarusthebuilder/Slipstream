@@ -1,0 +1,72 @@
+﻿.portfolio { --color-rule: var(--market-surface-rule); --color-raised: var(--market-surface-raised); display: grid; gap: 1.2rem; }
+.portfolio .portfolio-cover {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  color: white;
+  border-color: var(--market-glass-border);
+  background: var(--market-magenta);
+  display: grid; grid-template-columns: 1.3fr minmax(15rem,.7fr); align-items: end;
+  gap: 2rem;
+  --art-position: 45%;
+}
+.portfolio-cover::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: url("/exit-glass.webp") center var(--art-position) / cover;
+  mix-blend-mode: luminosity; opacity: .36;
+}
+.portfolio-balance { min-width: 0; }
+.portfolio-title, .portfolio-performance { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
+.portfolio-balance h1, .portfolio-section h2 { font-size: clamp(1.5rem,3vw,2.25rem); letter-spacing: -.055em; line-height: 1.12; }
+.portfolio-balance > p { margin-top: 2rem; color: #ddd4e4; }
+.portfolio-total { display: block; font-size: clamp(2rem,6.4vw,5.75rem); line-height: 1.1; letter-spacing: -.065em; overflow-wrap: anywhere; }
+.portfolio-performance { margin-top: 1.6rem; gap: 2rem; }
+.portfolio-performance dt, .portfolio-allocation p, .portfolio-plan time { color: #c6c0ca; font-size: .85rem; }
+.portfolio-performance dd { font-size: 1.25rem; }
+.portfolio-allocation { border: 1px solid var(--market-glass-border); padding: 1.45rem; border-radius: 20px; backdrop-filter: var(--market-glass-blur); background: var(--market-glass); }
+.portfolio-allocation h2 { font-size: 1.25rem; font-weight: 600; }
+.allocation-track { margin: 1rem 0; height: .75rem; overflow: hidden; border-radius: 1rem; background: #36343e; }
+.allocation-fill { height: 100%; background: var(--market-cobalt-highlight); transform-origin: left; }
+.allocation-fill i { display: block; height: 100%; background: var(--market-magenta-highlight); }
+.portfolio-allocation dl > div { display: flex; justify-content: space-between; align-items: baseline; gap: .7rem; padding-top: .45rem; }
+.portfolio-allocation dt::before { content: ''; display: inline-block; width: .6rem; height: .6rem; border-radius: 50%; margin-right: .55rem; background: var(--market-magenta-highlight); }
+.portfolio-allocation dl > div + div dt::before { background: var(--market-cobalt-highlight); }
+.portfolio-section { --section-padding: clamp(1.15rem,3vw,2.25rem); padding: var(--section-padding); border-radius: 22px; border: 1px solid var(--market-surface-rule); background: var(--market-surface); }
+.portfolio-section h2 { display: flex; align-items: center; gap: .8rem; margin-bottom: 1.2rem; }
+.portfolio-section small { padding: .15rem .55rem; border-radius: 1rem; background: var(--market-surface-raised); color: var(--market-action); font-size: .8rem; letter-spacing: normal; }
+.portfolio-section table { width: 100%; text-align: right; font-variant-numeric: tabular-nums; }
+.portfolio-section tr, .portfolio-plan { border-top: 1px solid var(--market-surface-rule); }
+.portfolio-section :is(td,th) { padding: .8rem .25rem; }
+.portfolio-section thead th { font-weight: 400; font-size: .85rem; color: #c1b9ca; }
+.portfolio-section th:first-child { text-align: left; }
+.portfolio-section a { color: var(--market-action); text-underline-offset: 4px; }
+.portfolio-section a:hover, .portfolio-section a:focus-visible { text-decoration: underline; }
+.portfolio-section a span { font-size: .8em; }
+.portfolio-plan { display: grid; grid-template-columns: 1.2fr repeat(4,1fr) 1.3fr; gap: .6rem; align-items: baseline; padding: .8rem 0; }
+.portfolio-plan .chip { justify-self: start; }
+.portfolio-plan time { text-align: right; }
+.portfolio-history { overflow: hidden; }
+.portfolio-history h2 {
+  margin: calc(-1 * var(--section-padding)) calc(-1 * var(--section-padding)) 0;
+  padding: var(--section-padding);
+  background: var(--market-cobalt);
+  color: white;
+}
+.portfolio-history h2 small { background: var(--market-glass); }
+.portfolio-history > p { margin-top: 1rem; }
+.portfolio-plan > *, .portfolio-allocation dd { min-width: 0; overflow-wrap: anywhere; }
+.portfolio-section a:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+@media (max-width: 700px) {
+  .portfolio-cover::before { background-image: url("/exit-glass-mobile.webp"); }
+  .portfolio .portfolio-cover { grid-template-columns: minmax(0,1fr); gap: 1.4rem;  }
+  .portfolio-section thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+  .portfolio-section tbody, .portfolio-section table { display: block; }
+  .portfolio-section tbody tr { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: .5rem; padding: .9rem 0; text-align: left; }
+  .portfolio-section :is(td,th) { padding: 0; overflow-wrap: anywhere; }
+  .portfolio-section tbody th { grid-column: span 2; }
+  .portfolio-plan [data-label]::before, .portfolio-section td::before { content: attr(data-label); display: block; font-size: .72rem; color: #bfb7c7; }
+  .portfolio-section .position-pnl { grid-area: 1 / 3; text-align: right; }
+  .portfolio-section .position-pnl::before { display: inline; margin-right: .3rem; }
+  .portfolio-plan { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .portfolio-plan time { text-align: left; }
+}

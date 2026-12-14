@@ -1,0 +1,94 @@
+.token-detail {
+  --color-series-1: #88aaff;
+  --color-series-2: #ecac73;
+  --color-accent: #afc5ff;
+  --color-rule: #39383d;
+  --color-card: #18171b;
+  --color-raised: #302e36;
+}
+.token-cover {
+  display: grid;
+  grid-template: "identity reserve" auto "identity outlook" auto / minmax(0, 1.65fr) minmax(0, 1fr);
+  gap: 12px;
+  color: #fff;
+}
+.token-cover > div {
+  position: relative;
+  min-width: 0;
+  padding: clamp(20px, 2.2vw, 36px);
+  border-radius: 24px;
+  border: 1px solid #ffffff39;
+  box-shadow: inset 0 1px 8px #ffffff1f;
+}
+.token-identity {
+  --token-art: url('/exit-glass.webp');
+  grid-area: identity;
+  isolation: isolate;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-end;
+  background: #18101e;
+}
+.token-identity::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: linear-gradient(0deg,#120c1dec,transparent 90%),
+    linear-gradient(105deg,#af207e,#274ed1),var(--token-art) center 46% / cover;
+  background-blend-mode: normal,color,normal;
+}
+.token-network { margin-bottom: auto; font-size: .85rem; }
+.token-network span { margin-left: .4rem; padding: .2rem .6rem; border: 1px solid #ffffff66; backdrop-filter: blur(14px); border-radius: 99px; }
+.token-identity h1 { display: flex; align-items: center; gap: .2em; max-width: 100%; overflow-wrap: anywhere; font-size: clamp(3rem,6vw,6rem); line-height: 1; letter-spacing: -.055em; margin-top: .45em; }
+.token-identity img { width: .68em; height: .68em; border-radius: 50%; }
+.token-name { font-size: 1.15rem; }
+.token-price { display: flex; align-items: baseline; flex-wrap: wrap; gap: .75rem; margin-top: 1rem; }
+.token-price strong { font-size: 2rem; letter-spacing: -.04em; }
+.token-price > span, .token-address, .token-pool-caption { font-size: .85rem; }
+.token-address { color: #eee3f1; overflow-wrap: anywhere; max-width: 100%; }
+.token-trend { --color-series-1: #f7c3ee; margin: .35rem 0; max-width: 100%; }
+.token-trend svg { max-width: 100%; }
+.token-reserve {
+  grid-area: reserve;
+  background: radial-gradient(ellipse at 90% 130%,#ff54bb,transparent 48%),linear-gradient(155deg,#ac156c,#550a3e 41%,#270526 80%,#941067);
+}
+.token-reserve strong { display: block; margin: .2rem 0 .55rem; font-size: clamp(2.4rem,4vw,4rem); line-height: 1; letter-spacing: -.05em; }
+.token-pool-mix { display: flex; height: 9px; overflow: hidden; border-radius: 8px; background: #340423; }
+.token-pool-mix span { background: #ffe5f6; box-shadow: inset -1px 0 #580b42; }
+.token-pool-mix span:nth-child(3n+2) { background: #ff8bca; }
+.token-pool-mix span:nth-child(3n) { background: #d54a98; }
+.token-pool-caption { margin-top: .45rem; }
+.token-outlook {
+  grid-area: outlook;
+  display: grid;
+  align-content: space-between;
+  gap: 16px;
+  background: radial-gradient(ellipse at 100% 0%,#4484e9,transparent 49%),linear-gradient(145deg,#254ee2,#152f94 50%,#0d1648);
+}
+.token-score, .token-action { display: flex; justify-content: space-between; align-items: center; gap: .6rem; flex-wrap: wrap; }
+.token-score > span { background: #10182ad9; backdrop-filter: blur(12px); }
+.token-action { border-radius: 99px; background: #fff; color: #14141a; padding: .7rem 1rem; font-weight: 650; }
+.token-action:hover { background: #e5edff; }
+.token-stats { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); margin-top: 14px; gap: 2px; border-radius: 18px; overflow: hidden; }
+.token-stats > div { border: none; border-radius: 0; padding: 1rem; }
+.token-workspace { display: grid; grid-template-columns: minmax(0,1.65fr) minmax(0,1fr); grid-template-rows: auto 1fr auto; gap: 14px; margin: 20px 0; }
+.token-workspace .card { padding: clamp(18px,2.2vw,32px); border-radius: 22px; }
+.token-workspace h2, .token-workspace h3 { font-size: clamp(1.2rem,2vw,1.65rem); letter-spacing: -.04em; }
+.token-simulator { grid-row: span 2; min-width: 0; }
+.token-simulator > .card { background: linear-gradient(145deg,#202534,#18171b 55%); }
+.token-depth { background: linear-gradient(125deg,#3b142e,#20171e); --color-series-1: #ff96d4; }
+.token-guide { align-self: start; }
+.token-queue { grid-column: 1 / -1; min-width: 0; }
+@media (max-width: 760px) {
+  .token-cover { grid-template: "identity" auto "outlook" auto "reserve" auto / minmax(0, 1fr); }
+  .token-identity { --token-art: url('/exit-glass-mobile.webp'); min-height: 310px; }
+  .token-stats { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .token-workspace { display: flex; flex-direction: column; }
+  .token-queue { order: 1; }
+  .token-guide { order: 2; align-self: stretch; }
+}
+
+.token-simulator .border-series-1 { background: linear-gradient(145deg,#203775,#19213a); }

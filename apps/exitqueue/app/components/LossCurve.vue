@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { vSeriesReveal } from '~/utils/visibleTween.ts'
 import type { LossPoint } from '@eq/shared'
 import { computed, ref } from 'vue'
 import { loss, usd } from '~/utils/format.ts'
@@ -59,12 +60,12 @@ const fmtTick = (v: number) => (v >= 1000 ? `$${v / 1000}K` : `$${v}`)
     <figcaption class="flex flex-wrap items-baseline justify-between gap-2">
       <span class="font-semibold">Loss at your stop, by position size</span>
       <span class="flex gap-4 text-xs text-muted">
-        <span class="flex items-center gap-1.5"><span class="inline-block h-0.5 w-4 rounded bg-series-2"></span>Naive (stop price)</span>
-        <span class="flex items-center gap-1.5"><span class="inline-block h-0.5 w-4 rounded bg-series-1"></span>Realistic (after the queue)</span>
+        <span class="flex items-center gap-1.5"><span class="inline-block h-0.5 w-4 rounded bg-series-2"></span>At stop price</span>
+        <span class="flex items-center gap-1.5"><span class="inline-block h-0.5 w-4 rounded bg-series-1"></span>After sell pressure</span>
       </span>
     </figcaption>
     <div class="relative mt-2">
-      <svg :viewBox="`0 0 ${W} ${H}`" class="w-full touch-none select-none" role="img" aria-label="Loss by position size, naive versus realistic" @pointermove="onMove" @pointerleave="hover = null">
+      <svg v-series-reveal :viewBox="`0 0 ${W} ${H}`" class="w-full touch-none select-none" role="img" aria-label="Loss by position size, at the stop price and after sell pressure" @pointermove="onMove" @pointerleave="hover = null">
         <g>
           <line v-for="t in ticksY" :key="t" :x1="M.l" :x2="M.l + iw" :y1="y(t)" :y2="y(t)" stroke="var(--color-grid)" stroke-width="1" />
           <text v-for="t in ticksY" :key="`l${t}`" :x="M.l - 8" :y="y(t) + 4" text-anchor="end" class="num" font-size="11" fill="var(--color-muted)">{{ t ? `−${t}%` : '0%' }}</text>
@@ -76,8 +77,8 @@ const fmtTick = (v: number) => (v >= 1000 ? `$${v / 1000}K` : `$${v}`)
         <text :x="M.l + iw + 6" :y="y(maxLossPct) + 4" font-size="11" fill="var(--color-muted)">your limit</text>
         <!-- Your size -->
         <line :x1="x(sizeUsd)" :x2="x(sizeUsd)" :y1="M.t" :y2="M.t + ih" stroke="var(--color-faint)" stroke-width="1" />
-        <path :d="line('naiveLossPct')" fill="none" stroke="var(--color-series-2)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
-        <path :d="line('realisticLossPct')" fill="none" stroke="var(--color-series-1)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+        <path data-series pathLength="1" :d="line('naiveLossPct')" fill="none" stroke="var(--color-series-2)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+        <path data-series pathLength="1" :d="line('realisticLossPct')" fill="none" stroke="var(--color-series-1)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
         <template v-if="last">
           <text :x="M.l + iw + 6" :y="y(last.realisticLossPct) + 4" font-size="11" fill="var(--color-ink)" class="num">{{ loss(last.realisticLossPct) }}</text>
         </template>
@@ -93,15 +94,15 @@ const fmtTick = (v: number) => (v >= 1000 ? `$${v / 1000}K` : `$${v}`)
         :style="{ left: `${(x(hover.sizeUsd) / W) * 100}%`, transform: x(hover.sizeUsd) > W / 2 ? 'translateX(calc(-100% - 10px))' : 'translateX(10px)' }"
       >
         <p class="font-semibold">{{ usd(hover.sizeUsd) }} position</p>
-        <p class="mt-1 flex items-center gap-1.5"><span class="inline-block h-2 w-2 rounded-full bg-series-1"></span>Realistic <span class="num ml-auto pl-3">{{ loss(hover.realisticLossPct) }}</span></p>
-        <p class="flex items-center gap-1.5"><span class="inline-block h-2 w-2 rounded-full bg-series-2"></span>Naive <span class="num ml-auto pl-3">{{ loss(hover.naiveLossPct) }}</span></p>
+        <p class="mt-1 flex items-center gap-1.5"><span class="inline-block h-2 w-2 rounded-full bg-series-1"></span>Modelled <span class="num ml-auto pl-3">{{ loss(hover.realisticLossPct) }}</span></p>
+        <p class="flex items-center gap-1.5"><span class="inline-block h-2 w-2 rounded-full bg-series-2"></span>At stop <span class="num ml-auto pl-3">{{ loss(hover.naiveLossPct) }}</span></p>
       </div>
     </div>
     <details class="mt-1 text-xs text-muted">
       <summary class="cursor-pointer">Table view</summary>
       <div class="overflow-x-auto">
         <table class="num mt-2 w-full">
-          <thead><tr class="text-left text-faint"><th class="font-normal">Size</th><th class="text-right font-normal">Naive</th><th class="text-right font-normal">Realistic</th></tr></thead>
+          <thead><tr class="text-left text-faint"><th class="font-normal">Size</th><th class="text-right font-normal">At stop</th><th class="text-right font-normal">Modelled</th></tr></thead>
           <tbody>
             <tr v-for="p in curve" :key="p.sizeUsd"><td>{{ usd(p.sizeUsd) }}</td><td class="text-right">{{ loss(p.naiveLossPct) }}</td><td class="text-right">{{ loss(p.realisticLossPct) }}</td></tr>
           </tbody>

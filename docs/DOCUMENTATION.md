@@ -1,4 +1,4 @@
-# ExitQueue: design document
+# Slipstream: design document
 
 > This is the original design document (spec "02"), kept for reference. The build differs in these places:
 >
@@ -11,27 +11,27 @@
 ---
 
 
-> **Know your exit before you enter.**
+> **How deep is your exit?**
 
 | | |
 |---|---|
 | Track | Trading & Financial Markets |
 | Judge lens | "Are the numbers right? Is the risk handled?" Devnet and paper trading are allowed. |
-| Repo | `exitqueue` (separate repository) |
+| Repo | `Slipstream` |
 
 ---
 
 ## 1. Summary
-ExitQueue shows long-tail traders where they stand in line to exit **before** they enter:
+Slipstream estimates what a position in a thin Solana pool could sell for:
 
 1. **Liquidity map.** It maps every pool of a token with CoinGecko onchain data.
-2. **Exit queue.** It ranks holders by how likely they are to sell before you, using top-holder unrealized PnL, developer holdings, labeled top traders and recent sells.
-3. **Simulation.** It replays their expected sells through the pools' reserves. The result is your **realistic exit price**, your **max safe position size** and an **Exit Score (0–100)**.
-4. **Plan.** It generates take-profit and stop-loss orders sized to the liquidity that will really be there, then executes them through **Jupiter** (signed by the user's wallet) or in **paper mode**.
+2. **Sell pressure.** It ranks holders by how likely they are to sell before you, using top-holder unrealized PnL, developer holdings, labeled top traders and recent sells.
+3. **Simulation.** It replays their expected sells through the pools' reserves. The result is your **estimated fill price**, your **size within loss target** and an **Exit Score (0–100)**.
+4. **Plan.** It models stop and take-profit levels. Paper fills are simulated. Live triggers raise alerts and the trader signs the exit swap through Jupiter.
 5. **Live guard.** It watches trades and tightens your stop when a large, profitable holder starts selling.
 6. **Accuracy check.** A public page compares the simulator's predicted price impact with real trades.
 
-**Form pitch:** *ExitQueue simulates who sells before you in thin Solana pools, shows your realistic exit price and safe size, and places liquidity-aware TP/SL that tighten when insiders start selling.*
+**Form pitch:** *Slipstream simulates who sells before you in thin Solana pools, estimates fill prices and position sizes, and models stop and take-profit levels and alerts traders when insiders sell.*
 
 ---
 
@@ -42,11 +42,11 @@ ExitQueue shows long-tail traders where they stand in line to exit **before** th
 
 **Novelty:**
 
-| Existing | Gap | ExitQueue |
+| Existing | Gap | Slipstream |
 |---|---|---|
 | TP/SL in terminals | Assumes your order fills at the trigger price | Simulates the **queue of sellers ahead of you** |
 | Slippage calculators | Static pool depth now | Depth **after** insiders exit |
-| Risk scores | No action | Max safe size + an executable plan + a live guard |
+| Risk scores | No action | Size within loss target + an executable plan + a live guard |
 
 ---
 
@@ -56,9 +56,9 @@ ExitQueue shows long-tail traders where they stand in line to exit **before** th
 |---|---|---|
 | F1 | **Token lookup** | Paste a mint or pick from trending → token header (price, FDV, liquidity, age, GT Score) in < 3 s |
 | F2 | **Liquidity map** | All pools with dex, reserve, share of liquidity, type (constant-product vs concentrated, flagged) |
-| F3 | **Exit queue** | Top 40 holders ranked by sell probability `q_i` with reasons ("+640% unrealized", "dev wallet", "sold 12% in last hour"), plus expected sell supply |
+| F3 | **Sell pressure** | Top 40 holders ranked by sell probability `q_i` with reasons ("+640% unrealized", "dev wallet", "sold 12% in last hour"), plus expected sell supply |
 | F4 | **Exit simulator** | Input: buy size in USD, stop %, scenario (Calm / Insiders exit / Panic). Output: naive vs realistic exit price, realistic loss %, slippage, Exit Score, size-vs-loss curve. |
-| F5 | **Max safe size** | The largest size whose realistic loss in the "Insiders exit" scenario stays ≤ the user's loss limit (binary search) |
+| F5 | **Size within loss target** | The largest size whose realistic loss in the "Insiders exit" scenario stays ≤ the user's loss limit (binary search) |
 | F6 | **Plan builder** | Generates TP tranches + an adjusted SL trigger so the expected fill is ≈ the user's chosen max loss; each tranche's impact is ≤ the tranche limit |
 | F7 | **Paper trading** | Default mode. Plans are executed against live CoinGecko prices and simulated fills; P&L uses the same simulator. Portfolio page. |
 | F8 | **Live execution (opt-in)** | The entry swap and trigger orders go through Jupiter; the user signs in the wallet. The backend never holds user keys. |
@@ -129,7 +129,7 @@ exitqueue/
 | 2 | `GET /onchain/networks/solana/tokens/{mint}/info` | Demo | GT Score, authorities, dev holding %, holder distribution | `gt_score`, `developer_holding_percentage`, `mint_authority` | 5 min | per lookup |
 | 3 | `GET /onchain/networks/solana/tokens/{mint}/pools` | Demo | **Liquidity map** (all pools) | `reserve_in_usd`, dex id, base/quote | 30 s | per lookup |
 | 4 | `GET /onchain/networks/solana/pools/{pool}?include=base_token,quote_token,dex` | Demo | Pool reserves for the CPMM model (price + reserve → token/quote reserves) | `base_token_price_usd`, `quote_token_price_usd`, `reserve_in_usd` | 15 s | per pool |
-| 5 | `GET /onchain/networks/solana/tokens/{mint}/top_holders?holders=40&include_pnl_details=true` | Analyst | **Exit queue**: holdings + unrealized PnL | amount, %, avg buy price, unrealized PnL | 30 s | per lookup + guard |
+| 5 | `GET /onchain/networks/solana/tokens/{mint}/top_holders?holders=40&include_pnl_details=true` | Analyst | **Sell pressure**: holdings + unrealized PnL | amount, %, avg buy price, unrealized PnL | 30 s | per lookup + guard |
 | 6 | `GET /onchain/networks/solana/tokens/{mint}/top_traders?sort=realized_pnl_usd_desc&include_address_label=true` | Analyst | Labels, who already took profit (sold-out insiders vs still holding) | realized PnL, labels | 60 s | per lookup |
 | 7 | `GET /onchain/networks/solana/tokens/{mint}/holders_chart?days=7` | Analyst | Holder trend (rising/leaving) → scenario weight | holder counts | 5 min | per lookup |
 | 8 | `GET /onchain/networks/solana/pools/{pool}/trades?trade_volume_in_usd_greater_than=…` | Demo | **Guard** (who is selling now) + **accuracy** (actual impact) | `kind`, `volume_in_usd`, `from_token_amount`, `price_from_in_usd`, `price_to_in_usd`, `tx_from_address`, `block_timestamp` | 0 | guard: 2/min per active token |
@@ -293,7 +293,7 @@ q = sigmoid(z − 1.5)
 `ExitScore = 100 × (1 − realisticLoss_insiders(size=$100)) × liquidityFactor × (1 − devHold/100)^0.5`
 `liquidityFactor = min(1, log10(reserveUsd)/6)`
 
-### 10.5 Max safe size
+### 10.5 Size within loss target
 Binary search over size ∈ [$10, $50k] for the largest size with `realisticLoss_insiders ≤ maxLossPct`.
 
 ### 10.6 Plan

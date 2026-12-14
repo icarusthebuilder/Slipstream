@@ -1,22 +1,23 @@
 @import 'tailwindcss';
 
-/*
- * Trading-terminal dark theme. Surfaces start from euto-protocol's DESIGN.md; chart chrome and
- * status colours follow the dataviz reference palette, validated against the card surface
- * (#15171b): series blue #338ced (realistic) and orange #e76624 (naive) pass every check.
- * Status colours always ship with a text label, never colour alone.
- */
+@font-face {
+  font-family: 'Instrument Sans';
+  src: url('/instrument-sans.woff2') format('woff2');
+  font-weight: 400 700;
+  font-display: swap;
+}
+
 @theme {
-  --color-page: #0d0e11;
-  --color-card: #15171b;
-  --color-raised: #1d2025;
-  --color-ink: #f4f4f5;
-  --color-muted: #a5a9b1;
-  --color-faint: #6b7079;
-  --color-rule: #2a2d33;
-  --color-grid: #2a2d33;
+  --color-page: #090a08;
+  --color-card: #191c18;
+  --color-raised: #242720;
+  --color-ink: #f3f5ed;
+  --color-muted: #b7bcad;
+  --color-faint: #939989;
+  --color-rule: #343930;
+  --color-grid: #343930;
   --color-axis: #474b52;
-  --color-accent: #b9dcff;
+  --color-accent: #d4f575;
   --color-series-1: #338ced;
   --color-series-2: #e76624;
   --color-good: #0aac23;
@@ -24,11 +25,24 @@
   --color-critical: #dc3c3d;
   --color-good-ink: #53c556;
   --color-critical-ink: #ff8a8b;
-  --font-sans: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-sans: 'Instrument Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
 }
 
 :root {
+  --market-focus: #eee6ff;
+  --market-magenta-highlight: #ff54bb;
+  --market-cobalt-highlight: #71bdff;
+  --market-magenta: radial-gradient(ellipse at 85% 120%,var(--market-magenta-highlight) 0%,transparent 45%), linear-gradient(155deg,#b51672,#550a3e 32%,#270526 65%,#b41275);
+  --market-cobalt: radial-gradient(ellipse at 100% 0%,var(--market-cobalt-highlight),transparent 45%),linear-gradient(150deg,#2859f5,#1438b8 35%,#0d1648 70%,#224ed6);
+  --market-surface: #18171b;
+  --market-surface-raised: #211f25;
+  --market-surface-rule: #302e34;
+  --market-glass: #15121d99;
+  --market-glass-border: #ffffff45;
+  --market-glass-blur: blur(12px);
+  --market-action: #fff;
+  --market-action-ink: #161418;
   color-scheme: dark;
 }
 
@@ -40,7 +54,7 @@
 .card {
   border: 1px solid var(--color-rule);
   background: var(--color-card);
-  border-radius: 10px;
+  border-radius: 18px;
   padding: 1rem;
 }
 
@@ -68,7 +82,7 @@
 .btn-primary {
   background: var(--color-accent);
   border-color: var(--color-accent);
-  color: #0d0e11;
+  color: #090a08;
 }
 .btn-primary:hover:not(:disabled) {
   border-color: #fff;
@@ -114,3 +128,50 @@ body {
   background: var(--color-page);
   color: var(--color-ink);
 }
+
+.mint-search .btn { border-radius: 100px; }
+.exit-hero {
+  isolation: isolate;
+  position: relative;
+  overflow: hidden;
+  display: grid;
+  align-items: center;
+  min-height: clamp(390px, 36vw, 490px);
+  border: 1px solid #3d4231;
+  border-radius: 28px;
+  background: #10120d;
+}
+.hero-copy { position: relative; z-index: 1; width: 55%; padding: clamp(24px, 4vw, 65px); }
+.hero-copy h1 { font-size: clamp(3.35rem, 5.65vw, 5rem); font-weight: 480; line-height: .97; letter-spacing: -.067em; }
+.hero-intro { max-width: 43ch; margin: 1.35rem 0; color: #c3c7b8; line-height: 1.55; }
+.hero-art { position: absolute; inset: 0 0 0 41%; z-index: -1; mask-image: linear-gradient(90deg, transparent, black 23%); }
+.hero-art img { width: 100%; height: 100%; object-fit: cover; }
+.mint-search { display: flex; align-items: center; gap: .4rem; padding: .35rem; background: #272b22; border: 1px solid #606652; border-radius: 100px; }
+.mint-search .input { min-width: 0; border: 0; background: transparent; font: inherit; font-size: .92rem; border-radius: 100px; }
+.mint-search .btn { min-height: 42px; padding-inline: 1.25rem; }
+.market-title, main h1:not(.hero-copy h1) { letter-spacing: -.045em; font-weight: 550; }
+.market-title { font-size: clamp(1.65rem, 3vw, 2.25rem); }
+.steps { margin-block: 2rem; }
+.step { border-top: 1px solid var(--color-rule); padding: 1.25rem .75rem .5rem 0; }
+.step > :first-child { color: #c2b5ff; margin-bottom: .85rem; }
+.step > :nth-child(2) { font-size: 1.2rem; letter-spacing: -.025em; }
+@supports (backdrop-filter: blur(12px)) {
+  .mint-search { backdrop-filter: blur(16px); }
+  .mint-search { background: #353a2bbd; }
+}
+@media (max-width: 700px) {
+  .hero-copy { width: 100%; padding: 28px 22px 12px; }
+  .hero-copy h1 { font-size: clamp(2.75rem, 9vw, 3.8rem); }
+  .hero-art { position: relative; inset: auto; height: clamp(140px, 36vw, 210px); mask-image: linear-gradient(transparent,black 25%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-spin { animation: none; }
+}
+
+.token-heading {
+  padding: clamp(1rem, 2.2vw, 2rem);
+  border-radius: 22px;
+  border: 1px solid var(--color-rule);
+  background: linear-gradient(115deg, #292e20, #191c18 60%, #25222e);
+}
+[role="radio"][aria-checked="true"] { box-shadow: inset 0 0 0 1px #819058; color: var(--color-accent); }

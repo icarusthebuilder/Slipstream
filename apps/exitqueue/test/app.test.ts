@@ -39,7 +39,7 @@ async function signIn(c: ReturnType<typeof client>) {
   await c.get('/session')
   const ch = await c.post<{ challenge_id: string; message: string }>('/auth/challenge', { address })
   expect(ch.status).toBe(200)
-  expect(ch.body.message).toContain('Sign in to ExitQueue')
+  expect(ch.body.message).toContain('Sign in to Slipstream')
   const signature = Buffer.from(ed25519.sign(new TextEncoder().encode(ch.body.message), secret)).toString('base64')
   const login = await c.post<SessionDto>('/auth/login', { challenge_id: ch.body.challenge_id, signature })
   expect(login.status).toBe(200)

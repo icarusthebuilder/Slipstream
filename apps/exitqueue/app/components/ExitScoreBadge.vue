@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import { scoreBand } from '~/utils/format.ts'
 
 /** Exit Score 0–100 with its band in words: the colour never carries the meaning alone. */
-const props = defineProps<{ score: number | null | undefined; size?: 'sm' | 'lg' }>()
+const props = defineProps<{ score: number | null | undefined; size?: 'sm' | 'lg'; count?: boolean }>()
 const band = computed(() => scoreBand(props.score))
 const ring = computed(
   () =>
@@ -32,7 +32,7 @@ const dot = computed(
     :title="`Exit Score ${score ?? '—'} / 100: ${band.label}`"
   >
     <span class="inline-block rounded-full" :class="[dot, size === 'lg' ? 'h-3 w-3' : 'h-2 w-2']" aria-hidden="true"></span>
-    <span class="num font-semibold" :class="size === 'lg' ? 'text-2xl' : 'text-sm'">{{ score ?? '—' }}</span>
+    <span class="num font-semibold" :class="size === 'lg' ? 'text-2xl' : 'text-sm'"><CountingValue v-if="count" :value="score" :format="v => String(Math.round(v))" /><template v-else>{{ score ?? '—' }}</template></span>
     <span class="text-muted" :class="size === 'lg' ? 'text-sm' : 'text-xs'">{{ band.label }}</span>
   </span>
 </template>

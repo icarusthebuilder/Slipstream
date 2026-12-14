@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Know your exit before you enter: simulate who sells before you in thin Solana pools, see your realistic exit price and safe size. Powered by CoinGecko API.",
+  "description": "Slipstream models sell pressure and estimates exit prices in Solana pools. Powered by CoinGecko API.",
   "license": "MIT",
   "workspaces": [
     "packages/*",

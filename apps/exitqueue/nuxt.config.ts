@@ -1,6 +1,6 @@
 import tailwindcss from '@tailwindcss/vite'
 
-// ExitQueue: one Nuxt app. The browser app is a SPA (ssr: false); the API lives in server/api/v1
+// Slipstream: one Nuxt app. The browser app is a SPA (ssr: false); the API lives in server/api/v1
 // as Nitro routes, and background jobs start from a Nitro plugin.
 const WORKSPACE = ['@eq/core', '@eq/shared', '@eq/sim']
 
@@ -14,13 +14,13 @@ export default defineNuxtConfig({
   app: {
     head: {
       htmlAttrs: { lang: 'en' },
-      title: 'ExitQueue: know your exit before you enter',
+      title: 'Slipstream · How deep is your exit?',
       bodyAttrs: { class: 'bg-page text-ink' },
       meta: [
         {
           name: 'description',
           content:
-            'ExitQueue simulates who sells before you in thin Solana pools, shows your realistic exit price and safe size, and places liquidity-aware stops. Powered by CoinGecko API.',
+            'Explore Solana liquidity and estimate what your position could sell for. Powered by CoinGecko API.',
         },
         { name: 'color-scheme', content: 'dark' },
       ],

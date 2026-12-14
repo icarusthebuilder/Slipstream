@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { SCENARIOS, type Scenario, type SimResult } from '@eq/shared'
+import { scenarioNames } from '~/utils/scenarioNames.ts'
+import { SCENARIOS, type SimRequest, type Scenario, type SimResult } from '@eq/shared'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { api, ApiRequestError } from '~/utils/client.ts'
 import { loss, pct, price, usd } from '~/utils/format.ts'
@@ -9,7 +10,7 @@ import LossCurve from './LossCurve.vue'
  * The exit simulator: buy `size`, set a stop, let the holders ahead of you sell first, then
  * see where your stop really fills. Re-runs (debounced) whenever an input changes.
  */
-const props = defineProps<{ mint: string; symbol: string }>()
+const props = defineProps<{ mint: string; symbol: string; preview?: (request: SimRequest) => SimResult }>()
 const emit = defineEmits<{ result: [SimResult] }>()
 
 // The size slider is logarithmic: $10 → $50,000.
@@ -27,7 +28,6 @@ const result = ref<SimResult | null>(null)
 const error = ref<ApiRequestError | null>(null)
 const running = ref(false)
 
-const scenarioText: Record<Scenario, string> = { calm: 'Calm', insiders: 'Insiders exit', panic: 'Panic' }
 
 let timer: ReturnType<typeof setTimeout> | undefined
 let seq = 0
@@ -39,10 +39,11 @@ async function run() {
   const controller = (inflight = new AbortController())
   running.value = true
   try {
-    const r = await api<SimResult>('/simulate', {
+    const request = { mint: props.mint, sizeUsd: sizeUsd.value, stopPct: stopPct.value, scenario: scenario.value, maxLossPct: maxLossPct.value }
+    const r = props.preview ? props.preview(request) : await api<SimResult>('/simulate', {
       method: 'POST',
       signal: controller.signal,
-      body: { mint: props.mint, sizeUsd: sizeUsd.value, stopPct: stopPct.value, scenario: scenario.value, maxLossPct: maxLossPct.value },
+      body: request,
     })
     if (mine !== seq) return
     result.value = r
@@ -107,12 +108,12 @@ const jup = computed(() => result.value?.jupiterCheck ?? null)
             :class="scenario === s ? 'bg-raised font-semibold text-ink' : 'text-muted hover:text-ink'"
             @click="scenario = s"
           >
-            {{ scenarioText[s] }}
+            {{ scenarioNames[s] }}
           </button>
         </div>
       </div>
       <label class="block">
-        <span class="flex justify-between text-sm text-muted">Most I can lose <span class="num text-ink">−{{ maxLossPct }}%</span></span>
+        <span class="flex justify-between text-sm text-muted">Target loss limit <span class="num text-ink">−{{ maxLossPct }}%</span></span>
         <input v-model.number="maxLossPct" type="range" min="5" max="90" step="1" class="mt-2 w-full accent-[var(--color-accent)]" aria-label="Maximum acceptable loss percent" />
       </label>
     </div>
@@ -122,42 +123,30 @@ const jup = computed(() => result.value?.jupiterCheck ?? null)
     <template v-if="result">
       <!-- Headline: naive vs realistic -->
       <div class="mt-5 grid gap-3 sm:grid-cols-3">
-        <div class="rounded-lg border border-rule p-3">
-          <p class="flex items-center gap-1.5 text-xs text-muted"><span class="inline-block h-2 w-2 rounded-full bg-series-2"></span>Your stop says</p>
-          <p class="num text-3xl font-semibold">{{ loss(result.naive.lossPct) }}</p>
-          <p class="num text-xs text-faint">exit at {{ price(result.naive.exitPriceUsd) }}</p>
-        </div>
-        <div class="rounded-lg border border-series-1 p-3">
-          <p class="flex items-center gap-1.5 text-xs text-muted"><span class="inline-block h-2 w-2 rounded-full bg-series-1"></span>Realistic exit</p>
-          <p class="num text-3xl font-semibold">{{ loss(result.realistic.lossPct) }}</p>
-          <p class="num text-xs text-faint">fills at {{ price(result.realistic.exitPriceUsd) }}</p>
-        </div>
-        <div class="rounded-lg border border-rule p-3">
-          <p class="text-xs text-muted">Max safe size</p>
-          <p class="num text-3xl font-semibold">{{ result.maxSafeSizeUsd ? usd(result.maxSafeSizeUsd) : 'None' }}</p>
-          <p class="text-xs text-faint">keeps the realistic loss within −{{ result.maxLossPct }}%</p>
-        </div>
+        <SimulationMetric label="Loss at stop price" :value="result.naive.lossPct" :format="loss" series="stop">exit at {{ price(result.naive.exitPriceUsd) }}</SimulationMetric>
+        <SimulationMetric label="Estimated exit loss" :value="result.realistic.lossPct" :format="loss" series="exit">Estimated fill price {{ price(result.realistic.exitPriceUsd) }}</SimulationMetric>
+        <SimulationMetric label="Size within loss target" :value="result.maxSafeSizeUsd" :format="usd" empty="None">modelled loss within −{{ result.maxLossPct }}%</SimulationMetric>
       </div>
       <p class="mt-3 text-sm">
         <template v-if="result.realistic.sellersAhead > 0">
           <span class="num font-semibold">{{ result.realistic.sellersAhead }}</span> holders are likely to sell
-          <span class="num font-semibold">{{ usd(result.realistic.usdAhead, { compact: true }) }}</span> before your stop fills. That costs you
-          <span class="num font-semibold">{{ pct(gap, { digits: 1 }) }}</span> more than the stop suggests.
+          <span class="num font-semibold">{{ usd(result.realistic.usdAhead, { compact: true }) }}</span> ahead of your exit in this simulation. Estimated loss is
+          <span class="num font-semibold">{{ pct(gap, { digits: 1 }) }}</span> above the loss at your stop price.
         </template>
         <template v-else>
-          No holder is likely to sell ahead of you in this scenario; the extra loss is your own price impact
+          The model places no holders ahead of you in this scenario. Your trade still affects the price
           (<span class="num font-semibold">{{ pct(gap, { digits: 1 }) }}</span>).
         </template>
         Entry impact: <span class="num">{{ pct(result.entry.impactPct, { digits: 2 }) }}</span>.
       </p>
       <p v-if="result.maxSafeSizeUsd === null" class="mt-2 rounded-lg border border-critical p-3 text-sm">
-        <span class="font-semibold">No safe size.</span> Even $10 is expected to lose more than −{{ result.maxLossPct }}% at a −{{ result.stopPct }}% stop in this scenario.
+        <span class="font-semibold">No size meets this target.</span> Even $10 is expected to lose more than −{{ result.maxLossPct }}% at a −{{ result.stopPct }}% stop in this scenario.
       </p>
 
       <!-- Scenarios -->
       <div class="mt-4 flex flex-wrap gap-2 text-xs">
         <span v-for="s in result.byScenario" :key="s.scenario" class="chip" :class="s.scenario === scenario ? 'border-muted text-ink' : ''">
-          {{ scenarioText[s.scenario] }} <span class="num">{{ loss(s.realisticLossPct) }}</span>
+          {{ scenarioNames[s.scenario] }} <span class="num">{{ loss(s.realisticLossPct) }}</span>
         </span>
       </div>
 

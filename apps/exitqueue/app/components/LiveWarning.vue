@@ -8,8 +8,8 @@ const confirmed = defineModel<boolean>({ required: true })
   <div class="rounded-lg border border-warning p-3 text-sm">
     <p class="font-semibold"><span aria-hidden="true">⚠</span> Live mode uses real funds on Solana mainnet</p>
     <ul class="mt-2 list-disc space-y-1 pl-5 text-muted">
-      <li>The entry is a Jupiter Swap v2 swap from SOL, signed in your wallet. ExitQueue never holds your keys or funds.</li>
-      <li>Stops and take-profits are <span class="text-ink">watched, not resting orders</span>: when one triggers, or an insider sells, you get an alert and a one-click exit to sign.</li>
+      <li>Sign the Jupiter swap from SOL in your wallet. Your keys and funds stay in your custody.</li>
+      <li>Slipstream monitors stop and take-profit levels off-chain. A trigger or an insider sale raises an alert. <span class="text-ink">Sign the exit swap in your wallet to sell.</span></li>
       <li>Size is capped at ${{ maxSizeUsd }} on this server. Simulations are estimates, not guarantees.</li>
     </ul>
     <label class="mt-3 flex items-center gap-2">

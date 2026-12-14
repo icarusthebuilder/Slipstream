@@ -1,0 +1,82 @@
+.accuracy {
+  --color-card: var(--market-surface);
+  --color-rule: var(--market-surface-rule);
+  --color-raised: var(--market-surface-raised);
+  display: grid;
+  gap: 1.25rem;
+}
+
+.accuracy .accuracy-cover {
+  display: grid;
+  grid-template-columns: 1.3fr minmax(17rem, .75fr);
+  align-items: end;
+  gap: 2rem;
+  min-height: clamp(19rem, 32vw, 27rem);
+}
+.accuracy-intro h1 {
+  margin: .7rem 0 1rem;
+  max-width: 10ch;
+  font-size: clamp(3rem, 6.4vw, 6rem);
+  font-weight: 450;
+  line-height: .96;
+  letter-spacing: -.065em;
+}
+.accuracy-intro p { max-width: 42ch; text-wrap: pretty; }
+.accuracy-summary {
+  padding: clamp(1rem, 2.3vw, 1.65rem);
+  border: 1px solid var(--market-glass-border);
+  border-radius: 20px;
+  background: var(--market-glass);
+  backdrop-filter: var(--market-glass-blur);
+}
+.accuracy-summary strong {
+  display: block;
+  font-size: clamp(3.3rem, 6vw, 5.5rem);
+  line-height: 1.12;
+  letter-spacing: -.06em;
+  font-variant-numeric: tabular-nums;
+}
+.accuracy dl { display: flex; flex-wrap: wrap; gap: 1rem; justify-content: space-between; }
+.accuracy dt, .accuracy-summary > span, .accuracy-panel small { font-size: .85rem; }
+.accuracy-summary dl { margin-top: 1.25rem; padding-top: .85rem; border-top: 1px solid var(--market-glass-border); }
+.accuracy-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+  gap: 1.25rem;
+  align-items: start;
+}
+.accuracy-panel {
+  min-width: 0;
+  padding: clamp(1rem, 2.6vw, 2rem);
+  border-radius: 22px;
+  border: 1px solid var(--market-surface-rule);
+  background: var(--market-surface);
+}
+.accuracy-panel h2 { font-size: clamp(1.4rem, 2.2vw, 2rem); line-height: 1.15; letter-spacing: -.045em; }
+.accuracy-panel > p { margin-top: .65rem; max-width: 60ch; font-size: .93rem; color: var(--color-muted); }
+.accuracy-plot { display: block; width: 100%; max-width: 30rem; margin: 1rem auto; overflow: visible; }
+.accuracy-plot text { fill: var(--color-ink); font-size: 10px; }
+.accuracy-plot text:not([text-anchor]) { text-anchor: middle; }
+.plot-grid line { stroke: var(--market-glass-border); stroke-width: .6; }
+.prediction-line { stroke: var(--market-magenta-highlight); }
+.sample { cursor: pointer; }
+.trade-dot { fill: var(--market-cobalt-highlight); }
+.selected-ring { stroke: var(--market-action); stroke-width: 1.5; }
+.sample-details { background: var(--market-surface-raised); border-radius: 14px; padding: 1rem; }
+.sample-details label { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: .55rem; }
+.sample-details input { min-width: 5rem; max-width: 100%; accent-color: var(--market-cobalt-highlight); }
+.sample-details dl { margin-top: .85rem; gap: .6rem; }
+.accuracy dd, .accuracy td { font-variant-numeric: tabular-nums; }
+.accuracy-venues table { width: 100%; margin: 1.25rem 0; text-align: right; }
+.accuracy-venues th:first-child { text-align: left; overflow-wrap: anywhere; }
+.accuracy-venues thead th { color: var(--color-muted); font-size: .85rem; font-weight: 400; }
+.accuracy-venues :is(td, th) { padding: .8rem .2rem; border-bottom: 1px solid var(--market-surface-rule); }
+.accuracy-error-fill { background: var(--market-cobalt-highlight); }
+.accuracy-venues a { display: inline-block; margin-top: 1rem; color: var(--market-cobalt-highlight); text-decoration: underline; text-underline-offset: .22em; }
+@media (prefers-reduced-motion: no-preference) {
+  .accuracy-cover { animation: accuracy-arrive .55s ease-out backwards; }
+  @keyframes accuracy-arrive { from { opacity: 0; transform: translateY(10px); } }
+}
+@media (max-width: 760px) {
+  .accuracy .accuracy-cover, .accuracy-columns { grid-template-columns: minmax(0, 1fr); }
+}

@@ -186,7 +186,7 @@ export class Auth {
       `${origin.host} wants you to sign in with your Solana account:`,
       address,
       '',
-      'Sign in to ExitQueue. This does not send a transaction and costs nothing.',
+      'Sign in to Slipstream. This does not send a transaction and costs nothing.',
       '',
       `URI: ${origin.origin}`,
       `Nonce: ${token().slice(0, 24)}`,

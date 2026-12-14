@@ -84,7 +84,7 @@ async function markPlan(deps: Deps, plan: PlanRow, price: number): Promise<numbe
   }
   const m = await loadMarket(cg, plan.mint)
   if (slHit && sl) {
-    await closePaper(deps, { ...plan, lastPriceUsd: price }, m, 'sl', `Stop hit at $${price.toPrecision(4)}; filled at the realistic price`)
+    await closePaper(deps, { ...plan, lastPriceUsd: price }, m, 'sl', `Stop hit at $${price.toPrecision(4)}; paper exit filled at the modelled price`)
     return 1
   }
   let row = { ...plan, lastPriceUsd: price }

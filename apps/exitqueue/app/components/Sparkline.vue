@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { vSeriesReveal } from '~/utils/visibleTween.ts'
 import { computed, ref } from 'vue'
 import { price } from '~/utils/format.ts'
 
@@ -24,9 +25,9 @@ const hp = computed(() => (hover.value === null ? null : props.points[hover.valu
 
 <template>
   <div v-if="points.length >= 2" class="relative inline-block">
-    <svg :width="W" :height="H" :viewBox="`0 0 ${W} ${H}`" role="img" aria-label="Price over the last 24 hours" @pointermove="onMove" @pointerleave="hover = null">
-      <path :d="path" fill="none" stroke="var(--color-series-1)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
-      <circle v-if="hover === null" :cx="x(points.length - 1)" :cy="y(points.at(-1)!.close)" r="4" fill="var(--color-series-1)" stroke="var(--color-card)" stroke-width="2" />
+    <svg v-series-reveal :width="W" :height="H" :viewBox="`0 0 ${W} ${H}`" role="img" aria-label="Price over the last 24 hours" @pointermove="onMove" @pointerleave="hover = null">
+      <path data-series pathLength="1" :d="path" fill="none" stroke="var(--color-series-1)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+      <circle data-endpoint v-show="hover === null" :cx="x(points.length - 1)" :cy="y(points.at(-1)!.close)" r="4" fill="var(--color-series-1)" stroke="var(--color-card)" stroke-width="2" />
       <template v-if="hp && hover !== null">
         <line :x1="x(hover)" :x2="x(hover)" y1="0" :y2="H" stroke="var(--color-muted)" stroke-width="1" />
         <circle :cx="x(hover)" :cy="y(hp.close)" r="4" fill="var(--color-series-1)" stroke="var(--color-card)" stroke-width="2" />

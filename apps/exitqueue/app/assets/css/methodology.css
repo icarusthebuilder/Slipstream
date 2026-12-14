@@ -1,0 +1,40 @@
+﻿.method { --color-raised: var(--market-surface-raised); display: grid; gap: clamp(2rem, 5vw, 4rem); min-width: 0; }
+.method-cover { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(17rem, .75fr); align-items: end; gap: clamp(1.5rem, 4vw, 4rem); min-height: clamp(20rem, 35vw, 30rem); }
+.method h1 { max-width: 10ch; font-size: clamp(3rem, 6vw, 6rem); line-height: .95; letter-spacing: -.065em; }
+.method p { margin-top: .8rem; max-width: 64ch; color: var(--color-muted); line-height: 1.55; }
+.method-intro p { color: var(--market-action); max-width: 35ch; margin-top: 1.4rem; }
+.method-flow { width: 100%; border-radius: 19px; border: 1px solid var(--market-glass-border); padding: .55rem 1.35rem; background: var(--market-glass); backdrop-filter: var(--market-glass-blur); }
+.method-flow li { position: relative; padding: .8rem 0 .8rem 1.4rem; }
+.method-flow li::before { content: ''; position: absolute; top: 1.25rem; left: 0; width: .55rem; height: .55rem; border-radius: 50%; background: var(--market-cobalt-highlight); }
+.method-flow li:not(:last-child)::after { content: ''; position: absolute; top: 1.9rem; bottom: -1.1rem; left: .24rem; border-left: 1px solid var(--market-glass-border); }
+.method-flow strong,.method-flow span { display: block; }
+.method-flow span { font-size: .875rem; color: var(--market-action); }
+.method h2 { font-size: clamp(1.5rem, 3vw, 2.6rem); letter-spacing: -.05em; line-height: 1.05; }
+.method-scenarios { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: .8rem; margin-top: 1.35rem; }
+.method-scenarios article { --wave: var(--market-cobalt-highlight); background: var(--market-surface); border: 1px solid var(--market-surface-rule); border-top: 2px solid var(--wave); border-radius: 20px; padding: clamp(1rem, 2.4vw, 2rem); }
+.method-scenarios .wave-insiders { --wave: var(--color-ink); }
+.method-scenarios .wave-panic { --wave: var(--market-magenta-highlight); }
+.method-scenarios h3 { font-size: 1.2rem; }
+.method-scenarios strong { display: block; color: var(--wave); font-size: clamp(2.8rem, 4.8vw, 4.5rem); letter-spacing: -.055em; }
+.method-scenarios dl { display: flex; justify-content: space-between; margin-top: 1rem; }
+.method-scenarios p { font-size: .9rem; }
+.method-spread { margin-top: 2.5rem; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 1rem 2rem; }
+.method-spread section { padding: 1.6rem .5rem; border-top: 1px solid var(--market-surface-rule); min-width: 0; overflow-wrap: anywhere; }
+.method-spread h2 { font-size: 1.6rem; }
+.method-formula { margin-top: 1.5rem; background: var(--market-surface-raised); border-inline-start: 3px solid var(--market-cobalt-highlight); padding: clamp(1.2rem, 3vw, 2rem); border-radius: 16px; scroll-margin-top: 6rem; }
+.method-formula p { color: var(--market-cobalt-highlight); overflow-wrap: anywhere; }
+.method details { border-top: 1px solid var(--market-surface-rule); margin-top: 1rem; }
+.method summary { cursor: pointer; padding: .85rem 0; }
+.method summary:hover { color: var(--market-cobalt-highlight); }
+.method summary:focus-visible { outline: 2px solid var(--market-cobalt-highlight); outline-offset: 3px; }
+.method table { width: 100%; }
+.method th { text-align: left; font-weight: 500; }
+.method td { text-align: right; }
+.method tr,.method-sources div { border-bottom: 1px solid var(--market-surface-rule); }
+.method th,.method td,.method-sources div { padding: .55rem 0; }
+.method-sources dt { font-family: monospace; color: var(--market-cobalt-highlight); }
+.method details ul { list-style: disc; padding-left: 1.25rem; }
+.method details li { margin-bottom: .5rem; }
+@media (max-width: 700px) {
+  .method-cover,.method-scenarios,.method-spread { grid-template-columns: minmax(0,1fr); }
+}

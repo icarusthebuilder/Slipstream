@@ -1,20 +1,13 @@
-# ExitQueue
+# Slipstream
 
-> **Know your exit before you enter.**
+> **How deep is your exit?**
 
-On a thin Solana pool, a −20% stop-loss rarely fills at −20%. The holders sitting on +3,000% gains sell first,
-the pool drains, and your stop fills far below its trigger. ExitQueue shows you that line **before** you buy:
+Slipstream helps Solana traders see how much liquidity may still be available when they sell. A stop sets a trigger. The fill depends on the size of the position, pool reserves and who sells first.
 
-1. **Liquidity map**: every pool of the token, how deep each one really is.
-2. **Exit queue**: top holders ranked by how likely they are to sell before you (unrealized PnL, developer, early
-   buyers, who sold in the last hour).
-3. **Exit simulator**: replays their sells through the pools, then your stop. You get the **realistic exit price**,
-   the **max safe position size** and an **Exit Score (0–100)**, plus a live **Jupiter cross-check** of the model.
-4. **Exit plan**: a stop solved so the *realistic* fill lands at your loss limit, and take-profit tranches split so
-   each one moves the price at most 2%.
-5. **Guard**: watches the token's trades and tightens your stop when a profitable insider starts selling.
-
-Paper trading is the default and fully featured. Live mode is an opt-in Jupiter swap signed in your own wallet.
+1. **Explore a token.** Compare pool depth and inspect which holders contribute to estimated sell pressure.
+2. **Simulate an exit.** Change your position size, stop and selling scenario. Compare loss at the stop price with modelled loss after other holders sell.
+3. **Build an exit plan.** Choose a target loss limit and review the estimated fill and take-profit levels.
+4. **Track the position.** Start with a simulated paper trade. In live mode, sign the Jupiter entry in your wallet. Slipstream monitors exit levels and alerts you when one triggers. Selling requires another wallet signature.
 
 Built for the **Long Tail** hackathon (CoinGecko × Superteam Earn), **Trading & Financial Markets** track.
 
@@ -27,7 +20,7 @@ Built for the **Long Tail** hackathon (CoinGecko × Superteam Earn), **Trading &
 
 ## Are the numbers right?
 
-The track asks whether the numbers are right and whether the risk is visible. ExitQueue checks itself two ways:
+The track asks whether the numbers are right and whether the risk is visible. Slipstream checks itself two ways:
 
 - **Jupiter cross-check (every simulation).** For the same USD buy, the simulator's pool model is compared with a live
   Jupiter Swap v2 quote over all routes. On the tokens we tested, the model was within −0.1% to +1.7% of Jupiter.
@@ -48,7 +41,7 @@ each number came from (`sources`).
 | `GET /onchain/networks/solana/tokens/{mint}` | Price, FDV, market cap, liquidity, volume, decimals |
 | `GET /onchain/networks/solana/tokens/{mint}/info` | Mint/freeze authority, developer holding %, holder count and distribution (fallback queue for young tokens) |
 | `GET /onchain/networks/solana/tokens/{mint}/pools` | Every pool's reserve, DEX and price: the liquidity map and the pool model |
-| `GET /onchain/networks/solana/tokens/{mint}/top_holders?include_pnl_details=true` | The exit queue: balances, unrealized PnL, labels (LP accounts excluded) |
+| `GET /onchain/networks/solana/tokens/{mint}/top_holders?include_pnl_details=true` | Sell pressure: balances, unrealized PnL, labels (LP accounts excluded) |
 | `GET /onchain/networks/solana/tokens/{mint}/top_traders` | Realized profit and early-buyer labels |
 | `GET /onchain/networks/solana/pools/{pool}/trades` | Who sold in the last hour (queue), insider sells (guard), real sells (accuracy) |
 | `GET /onchain/networks/solana/pools/{pool}/ohlcv/minute` | 24h price line on the token page |
@@ -181,5 +174,5 @@ Built during the hackathon. These pieces were adapted from the author's earlier 
 
 ## License
 
-MIT. Data © CoinGecko / GeckoTerminal, used under the CoinGecko API terms; ExitQueue is not affiliated with or endorsed
+MIT. Data © CoinGecko / GeckoTerminal, used under the CoinGecko API terms; Slipstream is not affiliated with or endorsed
 by CoinGecko or Jupiter.
