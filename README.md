@@ -12,7 +12,7 @@ Slipstream helps Solana traders see how much liquidity may still be available wh
 Built for the **Long Tail** hackathon (CoinGecko × Superteam Earn), **Trading & Financial Markets** track.
 
 - **Live app:** https://slipstream.up.railway.app/
-- **Built during the hackathon:** a new project, first commit on 8 December 2026. See [Adapted utilities](#adapted-utilities) for the pieces reused from earlier work.
+- **Built during the hackathon:** a new project, first commit on 8 December 2026.
 
 **Try it in a minute:** open the live app, pick a token under *Trending on Solana*, and move the position size and stop sliders in the exit simulator. To paper trade, connect a Solana wallet (it signs a free login message, no transaction) and press **Build an exit plan**.
 
