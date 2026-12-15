@@ -11,7 +11,7 @@ Slipstream helps Solana traders see how much liquidity may still be available wh
 
 Built for the **Long Tail** hackathon (CoinGecko × Superteam Earn), **Trading & Financial Markets** track.
 
-- **Live app:** https://slipstream-production-6cd391d0.up.railway.app/
+- **Live app:** https://slipstream.up.railway.app/
 - **Demo video (≤ 3 min):** _link to be added_
 - **Built during the hackathon:** a new project, first commit on 8 December 2026. See [Adapted utilities](#adapted-utilities) for the pieces reused from earlier work.
 
@@ -32,7 +32,7 @@ This is the track's question. Slipstream answers it in the product, not only in 
   checked on 15 December 2026, with $100 and $1,000 buys, the model was within −1.2% to +4.0% of Jupiter's quote.
 - **Accuracy page (real trades only).** Every hour a job takes real sells of $300 or more on trending Solana pools,
   predicts each one's price impact from the pools before it, and compares with the price right after it. Predicted vs
-  actual is plotted at [`/accuracy`](https://slipstream-production-6cd391d0.up.railway.app/accuracy) with the mean and
+  actual is plotted at [`/accuracy`](https://slipstream.up.railway.app/accuracy) with the mean and
   median absolute error and the error per DEX. On 16 December 2026 the live page showed a mean absolute error of
   1.43 percentage points and a median of 0.92 over 1,415 sampled sells. Nothing on that page is simulated.
 
