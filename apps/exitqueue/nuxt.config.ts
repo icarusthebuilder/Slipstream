@@ -24,7 +24,7 @@ export default defineNuxtConfig({
         },
         { name: 'color-scheme', content: 'dark' },
       ],
-      link: [{ rel: 'icon', href: '/favicon.svg', type: 'image/svg+xml' }],
+      link: [{ rel: 'icon', href: '/favicon.svg?v=arus', type: 'image/svg+xml' }],
     },
   },
   vite: {
