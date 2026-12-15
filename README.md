@@ -176,16 +176,6 @@ whole position into what is left. Naive loss is the stop %; realistic loss is wh
   then uses aggregates and is marked "reduced accuracy".
 - The accuracy page needs time to collect samples; it starts empty on a fresh database.
 
-## Adapted utilities
-
-Built during the hackathon. These pieces were adapted from the author's earlier projects:
-
-| From | Used in |
-|---|---|
-| Who Got Paid (`packages/core` CoinGecko client, cache, attribution, Solana helpers; server skeleton: env, errors, log, db, rate limit, job scheduler; UI shell: PageState, Attribution) | `packages/core`, `apps/exitqueue/server/lib`, `apps/exitqueue/app` |
-| Autonomous Launchpad (Sign-In With Solana session, Wallet Standard composable, base64/base58 helpers) | `apps/exitqueue/server/lib/auth/session.ts`, `apps/exitqueue/app/composables/useWallet.ts`, `apps/exitqueue/app/utils/encoding.ts` |
-| meridian (Jupiter order → sign → execute flow, re-written for in-browser signing) | `apps/exitqueue/server/lib/jupiter.ts` |
-| euto-protocol (dark theme tokens, as a starting palette) | `apps/exitqueue/app/assets/css/main.css` |
 
 ## License
 
