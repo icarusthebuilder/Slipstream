@@ -23,6 +23,11 @@ const monitor = ref<HTMLElement | null>(null)
 usePageReveal(monitor)
 const signedPercent = (value: number) => pct(value, { signed: true })
 const p = computed(() => plan.data.value)
+const submittingSwap = computed(() => p.value?.orders.find(order => order.status === 'submitting'))
+let refreshing: Promise<void> | undefined
+function refreshPlan(): Promise<void> {
+  return refreshing ??= plan.reload().finally(() => { refreshing = undefined })
+}
 const livePrice = ref<number | null>(null)
 const live = ref<TimelineItem[]>([])
 const busy = ref('')
@@ -68,7 +73,7 @@ if (!preview) useSse(`/api/v1/plans/${id}/events`, {
     void plan.reload()
   },
   'order.filled': () => void plan.reload(),
-  'plan.updated': () => void plan.reload(),
+  'plan.updated': () => void refreshPlan(),
 })
 
 const message = (err: unknown) => (err instanceof ApiRequestError ? err.message : err instanceof Error ? err.message : String(err))
@@ -133,8 +138,8 @@ async function tighten() {
             </label>
             <button class="btn btn-primary" type="submit" :disabled="!newStop || busy !== ''">Tighten stop</button>
           </form>
-          <LiveSwapAction v-if="!preview && p.status === 'active' && p.mode === 'live'" action="exit" :plan-id="id"
-            :symbol="p.symbol" label="Get exit quote" :disabled="busy !== ''" @busy="busy = $event ? 'exit' : ''" @filled="plan.reload()" />
+          <LiveSwapAction v-if="!preview && p.mode === 'live' && (p.status === 'active' || submittingSwap)" :key="p.status" :action="p.status === 'draft' ? 'activate' : 'exit'" :plan-id="id" :pending-signature="submittingSwap?.tx"
+            :symbol="p.symbol" :label="p.status === 'draft' ? 'Get entry quote' : 'Get exit quote'" :disabled="busy !== ''" @busy="busy = $event ? 'exit' : ''" @filled="refreshPlan()" />
           <button v-else-if="!preview && p.status === 'active'" class="btn btn-danger mt-4" :disabled="busy !== ''" @click="exitNow">
             {{ busy === 'exit' ? 'Selling…' : 'Exit now' }}
           </button>

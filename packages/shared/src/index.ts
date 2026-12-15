@@ -168,6 +168,12 @@ export type PlanMode = 'paper' | 'live'
 export const PLAN_MIN_SIZE_USD: Record<PlanMode, number> = { paper: 10, live: 1 }
 export type PlanStatus = 'draft' | 'active' | 'closed' | 'cancelled'
 export type OrderKind = 'entry' | 'tp' | 'sl' | 'exit'
+export interface SwapProgress {
+  signature: string
+  stage: 'submitted' | 'checking_fill' | 'filled' | 'failed'
+  note: string | null
+}
+
 export type OrderStatus = 'planned' | 'pending' | 'submitting' | 'filled' | 'cancelled'
 
 export interface TpLevel {

@@ -1,5 +1,5 @@
 /** In-process pub/sub for plan events (guard alerts, fills, price ticks), streamed to the browser over SSE. */
-export type PlanEventName = 'guard.alert' | 'order.filled' | 'price.tick' | 'plan.updated'
+export type PlanEventName = 'guard.alert' | 'order.filled' | 'price.tick' | 'plan.updated' | 'swap.progress'
 
 export interface PlanEvent {
   planId: string

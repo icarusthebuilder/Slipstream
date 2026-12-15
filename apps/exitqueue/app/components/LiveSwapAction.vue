@@ -1,12 +1,13 @@
 <script setup lang="ts">
-import { onBeforeUnmount, ref, shallowRef } from 'vue'
-import type { Plan, SwapToSign } from '@eq/shared'
+import { ref, shallowRef, watch } from 'vue'
+import type { SwapToSign } from '@eq/shared'
 import { useSession } from '~/composables/useSession.ts'
 import { SwapValidationError, swapValidationMessages } from '@eq/shared/swap-validation'
+import { watchSwap } from '~/utils/watchSwap.ts'
 import { api, ApiRequestError } from '~/utils/client.ts'
 import { signAndSubmit, type ActionResult } from '~/utils/swap.ts'
 
-const props = defineProps<{ planId: string; action: 'activate' | 'exit'; symbol: string; label: string; disabled?: boolean }>()
+const props = defineProps<{ planId: string; action: 'activate' | 'exit'; symbol: string; label: string; disabled?: boolean; pendingSignature?: string | null }>()
 const emit = defineEmits<{ filled: []; busy: [value: boolean] }>()
 const quote = shallowRef<SwapToSign | null>(null)
 const stage = ref<'ready' | 'quoting' | 'signing'>('ready')
@@ -15,27 +16,25 @@ const retry = ref(false)
 const uncertain = ref(false)
 const compatible = ref(false)
 const blocked = ref(false)
-const awaiting = ref(false)
+const awaiting = ref<string | null>(null)
+const checkingFill = ref(false)
 const session = useSession()
-let poll: ReturnType<typeof setTimeout> | undefined
-let detached = false
-onBeforeUnmount(() => { detached = true; clearTimeout(poll) })
+watch(() => props.pendingSignature, signature => {
+  if (signature) awaiting.value = signature
+}, { immediate: true })
 
-async function follow(signature: string): Promise<void> {
-  if (detached) return
-  try {
-    const plan = await api<Plan>(`/plans/${props.planId}`)
-    const order = plan.orders.find(candidate => candidate.tx === signature)
-    if (order?.status === 'filled') { awaiting.value = false; emit('filled'); return }
-    if (order?.status === 'planned') {
-      awaiting.value = false
+watch(awaiting, (signature, _, onCleanup) => {
+  if (!signature) return
+  checkingFill.value = false
+  onCleanup(watchSwap(props.planId, signature, progress => {
+    if (progress.stage === 'filled') { awaiting.value = null; emit('filled') }
+    else if (progress.stage === 'failed') {
+      awaiting.value = null
       retry.value = true
-      error.value = order.note ?? 'The transaction did not fill.'
-      return
-    }
-  } catch { /* A read timeout does not change the on-chain order. */ }
-  if (!detached) poll = setTimeout(() => void follow(signature), 5000)
-}
+      error.value = progress.note ?? 'The swap did not fill.'
+    } else checkingFill.value = progress.stage === 'checking_fill'
+  }))
+}, { immediate: true, flush: 'sync' })
 
 function quantity(raw: string, decimals: number | null, symbol: string): string {
   if (decimals == null) return raw + ' base units of ' + symbol
@@ -63,8 +62,7 @@ async function advance(): Promise<void> {
     const result = await signAndSubmit(props.planId, selected)
     if (result.status === 'Pending' && result.signature) {
       quote.value = null
-      awaiting.value = true
-      void follow(result.signature)
+      awaiting.value = result.signature
       return
     }
     if (result.status !== 'Success') throw new Error(result.error ?? 'Jupiter reported that the swap failed.')
@@ -94,7 +92,10 @@ async function advance(): Promise<void> {
 <template>
   <div class="mt-4">
     <p v-if="error" role="alert" class="mb-3 rounded-lg border border-critical p-3 text-sm">{{ error }}</p>
-    <p v-if="awaiting" role="status">Awaiting confirmation on Solana…</p>
+    <p v-if="awaiting" role="status">
+      {{ checkingFill ? 'Swap confirmed · checking fill details' : 'Awaiting confirmation on Solana…' }}
+      <a class="underline" :href="`https://solscan.io/tx/${awaiting}`" target="_blank" rel="noopener noreferrer">View transaction</a>
+    </p>
     <div v-if="quote" role="status" class="mb-3 text-sm">
       <p>Pay <b>{{ action === 'activate' ? quantity(quote.inAmount, 9, 'SOL') : quantity(quote.inAmount, quote.tokenDecimals, symbol) }}</b></p>
       <p>Estimated receive <b>{{ action === 'activate' ? quantity(quote.outAmount, quote.tokenDecimals, symbol) : quantity(quote.outAmount, 9, 'SOL') }}</b></p>

@@ -18,7 +18,7 @@ import * as schema from './schema.ts'
 export type Db = SqliteRemoteDatabase<typeof schema>
 
 export interface Database {
-  atomic(statements: SqlStatement[]): Promise<void>
+  atomic(statements: SqlStatement[]): Promise<number[]>
   db: Db
   t: typeof schema
   migrate(folder?: string): Promise<void>
@@ -29,7 +29,7 @@ export interface Database {
 type Method = 'run' | 'all' | 'values' | 'get'
 type SqlStatement = { sql: string; params: unknown[] }
 interface Backend {
-  atomic(statements: SqlStatement[]): Promise<void>
+  atomic(statements: SqlStatement[]): Promise<number[]>
   query(sql: string, params: unknown[], method: Method): Promise<{ rows: unknown[] }>
   exec(sql: string): Promise<void>
   close(): void
@@ -51,8 +51,9 @@ function localBackend(url: string): Backend {
     async atomic(statements) {
       sqlite.exec('BEGIN IMMEDIATE')
       try {
-        for (const statement of statements) sqlite.prepare(statement.sql).run(...statement.params as SQLInputValue[])
+        const changes = statements.map(statement => Number(sqlite.prepare(statement.sql).run(...statement.params as SQLInputValue[]).changes))
         sqlite.exec('COMMIT')
+        return changes
       } catch (error) {
         sqlite.exec('ROLLBACK')
         throw error
@@ -81,7 +82,8 @@ function remoteBackend(url: string, authToken?: string): Backend {
   const client: Client = createClient({ url, authToken: authToken || undefined })
   return {
     async atomic(statements) {
-      await client.batch(statements.map(statement => ({ sql: statement.sql, args: statement.params as never[] })), 'write')
+      const results = await client.batch(statements.map(statement => ({ sql: statement.sql, args: statement.params as never[] })), 'write')
+      return results.map(result => result.rowsAffected)
     },
     async query(sql, params, method) {
       const result = await client.execute({ sql, args: params as never })

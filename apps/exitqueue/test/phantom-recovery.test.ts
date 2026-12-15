@@ -1,7 +1,7 @@
 import { AddressLookupTableAccount, ComputeBudgetProgram, Keypair, PublicKey, SystemProgram, TransactionInstruction, TransactionMessage, VersionedTransaction, type Connection } from '@solana/web3.js'
 import { getAssertAccountInfoInstructionDataEncoder, LIGHTHOUSE_PROGRAM_ADDRESS, LogLevel, IntegerOperator } from 'lighthouse-sdk'
 import { describe, expect, it, vi } from 'vitest'
-import type { Plan, PlanDraft, SwapResult, SwapToSign } from '@eq/shared'
+import type { Plan, PlanDraft, SwapResult, SwapToSign, SwapProgress } from '@eq/shared'
 import { JupiterClient, SOL_MINT } from '../server/lib/jupiter.ts'
 import { reconcilePendingSwaps } from '../server/lib/swaps/reconcile.ts'
 import { signSwapQuote } from '../app/utils/signSwapQuote.ts'
@@ -30,6 +30,8 @@ async function setup() {
   const blockHeight = vi.fn(async () => 90)
   const statuses = vi.fn(async (): Promise<{ value: ({ confirmationStatus: string; err: null } | null)[] }> => ({ value: [{ confirmationStatus: 'finalized', err: null }] }))
   const simulation = vi.fn(async (): Promise<{ value: { err: string | null } }> => ({ value: { err: null } }))
+  const tokenProgram = new PublicKey('TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA')
+  const reportedFee = { amount: 4463 }
   let sent: VersionedTransaction
   let exiting = false
   const owner = signer.publicKey.toBase58()
@@ -40,9 +42,21 @@ async function setup() {
     getBlockHeight: blockHeight, simulateTransaction: simulation,
     sendRawTransaction: async (wire: Buffer) => { sent = VersionedTransaction.deserialize(wire); return send() },
     getSignatureStatuses: statuses,
-    getTransaction: async (signature: string) => ({ transaction: { message: sent.message, signatures: [signature] },
-      meta: { fee: 6400, preBalances: [100000000, 0, 0, 10000], postBalances: [100000000 + (exiting ? 5000000 : -5000000) - 6400, 0, 0, 10000],
-        preTokenBalances: token(exiting ? '1000000' : '0'), postTokenBalances: token(exiting ? '0' : '1000000') } }),
+    getParsedTransaction: async (signature: string) => {
+      const nativeAccount = tokenAccount.toBase58()
+      const transfer = (amount: number) => ({ programId: tokenProgram, parsed: { type: 'transferChecked', info: {
+        mint: SOL_MINT, source: exiting ? 'pool' : nativeAccount, destination: exiting ? nativeAccount : 'pool',
+        tokenAmount: { amount: String(amount) },
+      } } })
+      return { transaction: { message: { accountKeys: [{ pubkey: sent.message.staticAccountKeys[0], signer: true }],
+        instructions: [{ programId: SystemProgram.programId }] }, signatures: [signature] },
+        meta: { fee: 6400, innerInstructions: [{ index: 0, instructions: [
+          { programId: tokenProgram, parsed: { type: 'initializeAccount3', info: { account: nativeAccount, owner, mint: SOL_MINT } } },
+          { programId: SystemProgram.programId, parsed: { type: 'createAccount', info: { source: owner, lamports: 682375 } } },
+          transfer(5000000 - 4463), transfer(reportedFee.amount),
+          { programId: tokenProgram, parsed: { type: 'closeAccount', info: { account: nativeAccount } } },
+        ] }], preTokenBalances: token(exiting ? '1000000' : '0'), postTokenBalances: token(exiting ? '0' : '1000000') } }
+    },
   } as unknown as Connection
   const http = client(deps)
   await signIn(http, signer.secretKey.slice(0, 32))
@@ -68,7 +82,7 @@ async function setup() {
   const assertion = new TransactionInstruction({ programId: new PublicKey(LIGHTHOUSE_PROGRAM_ADDRESS),
     keys: [{ pubkey: tokenAccount, isWritable: false, isSigner: false }],
     data: Buffer.from(getAssertAccountInfoInstructionDataEncoder().encode({ logLevel: LogLevel.Silent, assertion: { __kind: 'Lamports', operator: IntegerOperator.GreaterThanOrEqual, value: 0n } })) })
-  return { deps, prepare, submit, assertion, send, blockHeight, http, path, statuses, simulation }
+  return { deps, prepare, submit, assertion, send, blockHeight, http, path, statuses, simulation, reportedFee }
 }
 
 describe('Phantom-compatible live swaps', () => {
@@ -88,6 +102,36 @@ describe('Phantom-compatible live swaps', () => {
         expect(plan.orders.find(o => o.kind === (exit ? 'exit' : 'entry'))?.filledPriceUsd).toBe(1)
       }
       expect(f.send).toHaveBeenCalledTimes(2)
+    } finally { f.deps.database.close() }
+  })
+
+  it('keeps a finalized swap locked while checking amounts, then publishes one fill across concurrent rechecks', async () => {
+    const f = await setup()
+    try {
+      const quote = await f.prepare()
+      const result = await f.submit(quote, () => {})
+      const path = f.path + '/swaps/' + result.body.signature
+      const progress = async () => (await f.http.get<SwapProgress>(path)).body.stage
+      const stages: string[] = []
+      f.deps.events.subscribe(f.path.split('/').at(-1)!, event => {
+        if (event.name === 'swap.progress') stages.push((event.data as SwapProgress).stage)
+      })
+      expect(await progress()).toBe('submitted')
+      f.reportedFee.amount++
+      await reconcilePendingSwaps(f.deps)
+      expect(await progress()).toBe('checking_fill')
+      f.statuses.mockResolvedValue({ value: [null] })
+      f.blockHeight.mockResolvedValue(101)
+      await reconcilePendingSwaps(f.deps)
+      expect(await progress()).toBe('checking_fill')
+      f.reportedFee.amount--
+      await Promise.all([reconcilePendingSwaps(f.deps), reconcilePendingSwaps(f.deps)])
+      expect(await progress()).toBe('filled')
+      expect(stages).toEqual(['checking_fill', 'filled'])
+      expect(f.send).toHaveBeenCalledTimes(1)
+      const outsider = client(f.deps)
+      await signIn(outsider)
+      expect((await outsider.get(path)).status).toBe(404)
     } finally { f.deps.database.close() }
   })
 

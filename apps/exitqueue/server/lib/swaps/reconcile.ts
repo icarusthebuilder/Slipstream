@@ -1,36 +1,12 @@
-import { and, eq, exists, inArray, isNotNull, sql } from 'drizzle-orm'
-import type { VersionedTransactionResponse } from '@solana/web3.js'
+import { and, eq, exists, inArray, isNotNull, ne, or, isNull, sql } from 'drizzle-orm'
+import { confirmedAmounts } from './fill-amounts.ts'
+import { CHECKING_FILL, publishProgress } from './progress.ts'
+import { log } from '../log.ts'
 import type { SwapResult } from '@eq/shared'
 import type { Deps } from '../deps.ts'
 import type { StoredRecoveryQuote } from './build.ts'
 
 type OrderRow = typeof import('../db/schema.ts').orders.$inferSelect
-type PlanRow = typeof import('../db/schema.ts').plans.$inferSelect
-
-/** Include rent moving between the payer and its own token accounts in the native balance calculation. */
-function confirmedAmounts(tx: VersionedTransactionResponse, plan: PlanRow): { tokens: bigint; lamports: bigint; decimals: number } | null {
-  const meta = tx.meta
-  if (!meta || meta.err || !meta.preTokenBalances || !meta.postTokenBalances || tx.transaction.message.staticAccountKeys[0]?.toBase58() !== plan.wallet) return null
-  const before = meta.preTokenBalances.filter(balance => balance.owner === plan.wallet)
-  const after = meta.postTokenBalances.filter(balance => balance.owner === plan.wallet)
-  const total = (balances: typeof before) => balances.filter(b => b.mint === plan.mint).reduce((sum, b) => sum + BigInt(b.uiTokenAmount.amount), 0n)
-  const native = (balances: typeof before, lamports: number[]): bigint | null => {
-    const indices = new Set([0, ...balances.map(b => b.accountIndex)])
-    let sum = 0n
-    for (const index of indices) {
-      const amount = lamports[index]
-      if (amount === undefined || !Number.isSafeInteger(amount)) return null
-      sum += BigInt(amount)
-    }
-    return sum
-  }
-  const start = native(before, meta.preBalances)
-  const end = native(after, meta.postBalances)
-  const token = [...after, ...before].find(b => b.mint === plan.mint)
-  if (start === null || end === null || !token) return null
-  return { tokens: total(after) - total(before), lamports: end - start + BigInt(meta.fee), decimals: token.uiTokenAmount.decimals }
-}
-
 export async function reconcileRecovery(deps: Deps, order: OrderRow): Promise<SwapResult> {
   const { db, t } = deps.database
   const purpose = order.kind === 'entry' ? 'entry_swap' : 'exit_swap'
@@ -39,7 +15,7 @@ export async function reconcileRecovery(deps: Deps, order: OrderRow): Promise<Sw
   const quote: StoredRecoveryQuote = JSON.parse(order.recoveryQuote!)
   const waiting = and(eq(t.orders.id, order.id), eq(t.orders.status, 'submitting'), eq(t.orders.tx, signature))
   const status = async () => (await deps.rpc.getSignatureStatuses([signature], { searchTransactionHistory: true })).value[0]
-  let observed = await status()
+  let observed = order.note === CHECKING_FILL ? { confirmationStatus: 'finalized', err: null } : await status()
   if (!observed) {
     if (await deps.rpc.getBlockHeight('finalized') <= quote.lastValidBlockHeight) return pending
     observed = await status()
@@ -47,18 +23,27 @@ export async function reconcileRecovery(deps: Deps, order: OrderRow): Promise<Sw
   if (observed && observed.confirmationStatus !== 'finalized') return pending
   if (!observed || observed.err) {
     const note = observed ? 'The transaction failed on-chain.' : 'The transaction expired without confirmation.'
-    await db.update(t.orders).set({ status: 'planned', note }).where(waiting)
+    const released = await db.update(t.orders).set({ status: 'planned', note })
+      .where(and(waiting, or(isNull(t.orders.note), ne(t.orders.note, CHECKING_FILL)))).returning({ id: t.orders.id })
+    if (!released.length) return pending
+    publishProgress(deps, order.planId, signature, 'failed', note)
     return { ...pending, status: 'Failed', error: note }
   }
-  const tx = await deps.rpc.getTransaction(signature, { commitment: 'finalized', maxSupportedTransactionVersion: 0 })
+  async function checkingFill(): Promise<SwapResult> {
+    const updated = await db.update(t.orders).set({ note: CHECKING_FILL })
+      .where(and(waiting, or(isNull(t.orders.note), ne(t.orders.note, CHECKING_FILL)))).returning({ id: t.orders.id })
+    if (updated.length) publishProgress(deps, order.planId, signature, 'checking_fill', CHECKING_FILL)
+    return pending
+  }
+  const tx = await deps.rpc.getParsedTransaction(signature, { commitment: 'finalized', maxSupportedTransactionVersion: 0 }).catch(() => null)
   const [plan] = await db.select().from(t.plans).where(eq(t.plans.id, order.planId))
-  if (!tx || !plan || tx.transaction.signatures[0] !== signature) return pending
-  const amounts = confirmedAmounts(tx, plan)
-  if (!amounts) return pending
+  if (!tx || !plan || tx.transaction.signatures[0] !== signature) return checkingFill()
+  const amounts = confirmedAmounts(tx, plan.wallet, plan.mint)
+  if (!amounts) return checkingFill()
   const entry = purpose === 'entry_swap'
   const output = entry ? amounts.tokens : amounts.lamports
   const spent = entry ? -amounts.lamports : -amounts.tokens
-  if (spent !== BigInt(quote.inAmount) || output < BigInt(quote.minimumOutAmount)) return pending
+  if (spent !== BigInt(quote.inAmount) || output < BigInt(quote.minimumOutAmount)) return checkingFill()
   const tokens = Number(entry ? output : spent) / 10 ** amounts.decimals
   const usd = Number(entry ? spent : output) / 1e9 * quote.solPriceUsd
   const price = usd / tokens
@@ -77,8 +62,12 @@ export async function reconcileRecovery(deps: Deps, order: OrderRow): Promise<Sw
     db.update(t.orders).set({ status: 'cancelled' }).where(and(eq(t.orders.planId, plan.id), inArray(t.orders.kind, ['sl', 'tp']), eq(t.orders.status, 'planned'), claim)).toSQL(),
   ]
   statements.push(db.update(t.orders).set({ status: 'filled', filledAt: at, filledPriceUsd: price, filledUsd: usd, note: 'Confirmed on Solana via Jupiter Router' }).where(waiting).toSQL())
-  await deps.database.atomic(statements)
-  deps.events.publish(plan.id, 'plan.updated', { status: entry ? 'active' : 'closed' })
+  const changes = await deps.database.atomic(statements)
+  if (changes.at(-1) === 1) {
+    log('swap_fill_recorded', { orderId: order.id, kind: order.kind })
+    publishProgress(deps, plan.id, signature, 'filled', null)
+    deps.events.publish(plan.id, 'plan.updated', { status: entry ? 'active' : 'closed' })
+  }
   return { ...pending, status: 'Success' }
 }
 
