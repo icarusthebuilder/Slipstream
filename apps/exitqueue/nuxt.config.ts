@@ -4,6 +4,7 @@ import tailwindcss from '@tailwindcss/vite'
 // Slipstream: one Nuxt app. The browser app is a SPA (ssr: false); the API lives in server/api/v1
 // as Nitro routes, and background jobs start from a Nitro plugin.
 const WORKSPACE = ['@eq/core', '@eq/shared', '@eq/sim']
+const rpcClientEntry = createRequire(import.meta.url).resolve('jayson/lib/client/browser/index.js')
 
 export default defineNuxtConfig({
   compatibilityDate: '2026-12-01',
@@ -37,8 +38,11 @@ export default defineNuxtConfig({
     preset: 'node-server',
     // The workspace packages export raw TypeScript: bundle them instead of loading them from node_modules.
     externals: { inline: WORKSPACE },
-    // web3.js imports this CommonJS directory; Node's ESM loader needs its entry file.
-    alias: { 'jayson/lib/client/browser': createRequire(import.meta.url).resolve('jayson/lib/client/browser/index.js') },
+    // Nitro matches alias prefixes, including the file path it traces on Linux.
+    alias: {
+      'jayson/lib/client/browser/index.js': rpcClientEntry,
+      'jayson/lib/client/browser': rpcClientEntry,
+    },
     esbuild: { options: { target: 'es2022' } },
   },
   typescript: {
