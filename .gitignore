@@ -12,3 +12,4 @@ apps/*/data/
 *.db
 *.db-*
 .DS_Store
+/branding/
