@@ -168,7 +168,7 @@ export type PlanMode = 'paper' | 'live'
 export const PLAN_MIN_SIZE_USD: Record<PlanMode, number> = { paper: 10, live: 1 }
 export type PlanStatus = 'draft' | 'active' | 'closed' | 'cancelled'
 export type OrderKind = 'entry' | 'tp' | 'sl' | 'exit'
-export type OrderStatus = 'planned' | 'pending' | 'filled' | 'cancelled'
+export type OrderStatus = 'planned' | 'pending' | 'submitting' | 'filled' | 'cancelled'
 
 export interface TpLevel {
   multiple: number
@@ -236,6 +236,7 @@ export interface PlanDraft {
 
 /** An unsigned transaction for the user's wallet to sign (Jupiter Swap v2). */
 export interface SwapToSign {
+  tokenDecimals: number | null
   purpose: 'entry_swap' | 'exit_swap'
   requestId: string
   transaction: string

@@ -5,7 +5,7 @@ import { price, solscan } from '~/utils/format.ts'
 /** The plan's orders: entry, take-profit tranches, stop, and any exit, with expected vs filled prices. */
 defineProps<{ orders: Order[] }>()
 const kindText = { entry: 'Entry', tp: 'Take profit', sl: 'Stop-loss', exit: 'Exit' }
-const statusText = { planned: 'Planned', pending: 'Pending', filled: 'Filled', cancelled: 'Cancelled' }
+const statusText = { planned: 'Planned', pending: 'Pending', submitting: 'Awaiting confirmation', filled: 'Filled', cancelled: 'Cancelled' }
 </script>
 
 <template>

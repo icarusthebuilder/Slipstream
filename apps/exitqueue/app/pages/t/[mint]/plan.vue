@@ -10,7 +10,6 @@ import PageState from '~/components/PageState.vue'
 import { loss, price, usd } from '~/utils/format.ts'
 import { useApi } from '~/composables/useApi.ts'
 import { useSession } from '~/composables/useSession.ts'
-import { signAndSubmit, type ActionResult } from '~/utils/swap.ts'
 
 definePageMeta({ title: 'Build an exit plan', walletOnly: true })
 
@@ -98,16 +97,12 @@ async function makeDraft() {
 }
 
 async function activate() {
-  if (!draft.value || stale.value || busy.value || !canDraft.value || snapshot) return
+  if (!draft.value || draft.value.plan.mode !== 'paper' || stale.value || busy.value || !canDraft.value || snapshot) return
   busy.value = 'activate'
   error.value = ''
   const id = draft.value.plan.id
   try {
-    const res = await api<ActionResult>(`/plans/${id}/activate`, { method: 'POST', timeoutMs: 60_000 })
-    if (res.toSign) {
-      const out = await signAndSubmit(id, res.toSign)
-      if (out.status !== 'Success') throw new Error(out.error ?? 'The swap failed. Nothing was bought.')
-    }
+    await api(`/plans/${id}/activate`, { method: 'POST', timeoutMs: 60_000 })
     await router.push(`/plans/${id}`)
   } catch (err) {
     error.value = message(err)
@@ -217,16 +212,11 @@ async function activate() {
         <p class="mt-3 text-sm" :class="draft.slNote.startsWith('No stop') ? 'rounded-lg border border-warning p-3' : 'text-muted'">{{ draft.slNote }}</p>
         <div class="mt-4"><OrdersTable :orders="draft.plan.orders" /></div>
         <p class="mt-2 text-xs text-faint">Slipstream splits take-profits into smaller sales targeting at most 2% modelled price impact per sale.</p>
-        <button v-if="!snapshot" class="btn btn-primary mt-4 w-full" :disabled="busy !== '' || stale || !canDraft" @click="activate">
-          {{
-            busy === 'activate'
-              ? draft.plan.mode === 'live'
-                ? 'Approve the swap in your wallet…'
-                : 'Buying on paper…'
-              : draft.plan.mode === 'live'
-                ? `Buy ${usd(draft.plan.sizeUsd)} with your wallet`
-                : `Start paper trade (${usd(draft.plan.sizeUsd)})`
-          }}
+        <LiveSwapAction v-if="!snapshot && draft.plan.mode === 'live'" :key="draft.plan.id" action="activate"
+          :plan-id="draft.plan.id" :symbol="draft.plan.symbol" :label="`Quote ${usd(draft.plan.sizeUsd)} purchase`"
+          :disabled="busy !== '' || stale || !canDraft" @busy="busy = $event ? 'activate' : ''" @filled="router.push(`/plans/${draft.plan.id}`)" />
+        <button v-else-if="!snapshot" class="btn btn-primary mt-4 w-full" :disabled="busy !== '' || stale || !canDraft" @click="activate">
+          {{ busy === 'activate' ? 'Buying on paper…' : `Start paper trade (${usd(draft.plan.sizeUsd)})` }}
         </button>
         <NuxtLink v-if="snapshot" :to="{ path: `/plans/demo-${snapshot.header.mint}`, query: { market: 'demo' } }" class="btn btn-primary mt-4">Preview active plan</NuxtLink>
       </section></div>

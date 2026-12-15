@@ -6,8 +6,8 @@ import { submitSwap } from '../../../../lib/services/plans.ts'
 export default api(
   async (event, deps) => {
     const { wallet } = deps.auth.wallet(event)
-    const { requestId, signedTransaction } = await parseBody(event, SubmitBody)
-    return submitSwap(deps, wallet, param(event, 'id'), requestId, signedTransaction)
+    const { requestId, signedTransaction, quoteDigest } = await parseBody(event, SubmitBody)
+    return submitSwap(deps, wallet, param(event, 'id'), requestId, signedTransaction, quoteDigest)
   },
   { limited: true },
 )

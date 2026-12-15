@@ -9,5 +9,9 @@ export const PlanBody = z.object({
   tp: z.array(z.object({ multiple: z.number().min(1.05).max(100), sellPct: z.number().min(1).max(100) })).max(4),
   mode: z.enum(['paper', 'live']),
 })
-export const SubmitBody = z.object({ requestId: z.string().min(1).max(200), signedTransaction: z.string().min(100).max(20_000) })
+export const SubmitBody = z.object({
+  requestId: z.string().min(1).max(200),
+  signedTransaction: z.string().max(20_000),
+  quoteDigest: z.string().regex(/^[0-9a-f]{64}$/).optional(),
+})
 export const TightenBody = z.object({ stopPriceUsd: z.number().positive() })

@@ -1,51 +1,12 @@
 import { ed25519 } from '@noble/curves/ed25519'
 import bs58 from 'bs58'
 import { describe, expect, it } from 'vitest'
-import type { ExitQueue, LiquidityMap, Plan, PlanDraft, Portfolio, SessionDto, SimResult, TokenHeader } from '@eq/shared'
-import type { Deps } from '../server/lib/deps.ts'
+import type { ExitQueue, LiquidityMap, Plan, PlanDraft, Portfolio, SimResult, TokenHeader } from '@eq/shared'
 import { guardJob } from '../server/lib/jobs/guard.ts'
 import { paperFillsJob } from '../server/lib/jobs/paperFills.ts'
 import { testServer } from './server.ts'
+import { client, signIn } from './http-client.ts'
 import { addr, DEV, fakeCoinGecko, marketRoutes, MINT, POOL_A, PRICE, testDeps, tokenBody, WHALE } from './helpers.ts'
-
-const ORIGIN = 'http://localhost:5174'
-
-/** A browser-like client: keeps the session cookie and echoes the CSRF token. */
-function client(deps: Deps) {
-  const handle = testServer(deps)
-  let cookie = ''
-  let csrf = ''
-  async function call<T>(method: string, path: string, body?: unknown): Promise<{ status: number; body: T }> {
-    const res = await handle(new Request(`http://localhost/api/v1${path}`, {
-      method,
-      headers: { origin: ORIGIN, cookie, 'x-csrf-token': csrf, ...(body ? { 'content-type': 'application/json' } : {}) },
-      body: body ? JSON.stringify(body) : undefined,
-    }))
-    const set = res.headers.get('set-cookie')
-    if (set) cookie = set.split(';')[0]!
-    const json = (await res.json()) as T
-    if (json && typeof json === 'object' && 'csrf' in json) csrf = (json as unknown as SessionDto).csrf
-    return { status: res.status, body: json }
-  }
-  return {
-    get: <T>(path: string) => call<T>('GET', path),
-    post: <T>(path: string, body?: unknown) => call<T>('POST', path, body ?? {}),
-  }
-}
-
-async function signIn(c: ReturnType<typeof client>) {
-  const secret = ed25519.utils.randomPrivateKey()
-  const address = bs58.encode(ed25519.getPublicKey(secret))
-  await c.get('/session')
-  const ch = await c.post<{ challenge_id: string; message: string }>('/auth/challenge', { address })
-  expect(ch.status).toBe(200)
-  expect(ch.body.message).toContain('Sign in to Slipstream')
-  const signature = Buffer.from(ed25519.sign(new TextEncoder().encode(ch.body.message), secret)).toString('base64')
-  const login = await c.post<SessionDto>('/auth/login', { challenge_id: ch.body.challenge_id, signature })
-  expect(login.status).toBe(200)
-  expect(login.body.wallet).toBe(address)
-  return address
-}
 
 describe('meta', () => {
   it('health, config and methodology answer without a key', async () => {
@@ -161,7 +122,7 @@ describe('auth', () => {
 })
 
 describe('paper trading', () => {
-  it('plan → activate → portfolio → stop fills at the realistic price', async () => {
+  it('plan â†’ activate â†’ portfolio â†’ stop fills at the realistic price', async () => {
     let price = PRICE
     const routes = marketRoutes()
     routes.unshift([/\/simple\/networks\/solana\/token_price/, () => ({ data: { attributes: { token_prices: { [MINT]: String(price) } } } })])

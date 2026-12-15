@@ -8,7 +8,6 @@ import OrdersTable from '~/components/OrdersTable.vue'
 import PageState from '~/components/PageState.vue'
 import PlanPriceLevels from '~/components/PlanPriceLevels.vue'
 import { pct, price, usd } from '~/utils/format.ts'
-import { signAndSubmit, type ActionResult } from '~/utils/swap.ts'
 import { useApi } from '~/composables/useApi.ts'
 import { useSse } from '~/composables/useSse.ts'
 
@@ -75,15 +74,11 @@ if (!preview) useSse(`/api/v1/plans/${id}/events`, {
 const message = (err: unknown) => (err instanceof ApiRequestError ? err.message : err instanceof Error ? err.message : String(err))
 
 async function exitNow() {
-  if (preview || busy.value) return
+  if (preview || busy.value || p.value?.mode !== 'paper') return
   busy.value = 'exit'
   error.value = ''
   try {
-    const res = await api<ActionResult>(`/plans/${id}/exit`, { method: 'POST', timeoutMs: 60_000 })
-    if (res.toSign) {
-      const out = await signAndSubmit(id, res.toSign)
-      if (out.status !== 'Success') throw new Error(out.error ?? 'The exit swap failed. You still hold the tokens.')
-    }
+    await api(`/plans/${id}/exit`, { method: 'POST', timeoutMs: 60_000 })
     await plan.reload()
   } catch (err) {
     error.value = message(err)
@@ -138,8 +133,10 @@ async function tighten() {
             </label>
             <button class="btn btn-primary" type="submit" :disabled="!newStop || busy !== ''">Tighten stop</button>
           </form>
-          <button v-if="!preview && p.status === 'active'" class="btn btn-danger mt-4" :disabled="busy !== ''" @click="exitNow">
-            {{ busy === 'exit' ? (p.mode === 'live' ? 'Approve in your wallet?' : 'Selling?') : 'Exit now' }}
+          <LiveSwapAction v-if="!preview && p.status === 'active' && p.mode === 'live'" action="exit" :plan-id="id"
+            :symbol="p.symbol" label="Get exit quote" :disabled="busy !== ''" @busy="busy = $event ? 'exit' : ''" @filled="plan.reload()" />
+          <button v-else-if="!preview && p.status === 'active'" class="btn btn-danger mt-4" :disabled="busy !== ''" @click="exitNow">
+            {{ busy === 'exit' ? 'Selling…' : 'Exit now' }}
           </button>
         </section>
         <section class="card monitor-guard min-w-0 lg:col-span-2" data-reveal>

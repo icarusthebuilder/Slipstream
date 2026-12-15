@@ -1,26 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import { JupiterClient, toBaseUnits } from '../server/lib/jupiter.ts'
-import { messageOf, sameMessage } from '../server/lib/txguard.ts'
-
-/** A fake serialized transaction: shortvec(1) + one 64-byte signature + message bytes. */
-function tx(signatureByte: number, message: number[]) {
-  return Buffer.from([1, ...new Array(64).fill(signatureByte), ...message]).toString('base64')
-}
-
-describe('txguard', () => {
-  it('accepts a transaction that only gained a signature', () => {
-    expect(sameMessage(tx(0, [1, 2, 3]), tx(7, [1, 2, 3]))).toBe(true)
-  })
-
-  it('rejects a changed message or garbage', () => {
-    expect(sameMessage(tx(0, [1, 2, 3]), tx(7, [1, 2, 4]))).toBe(false)
-    expect(sameMessage(tx(0, [1, 2, 3]), 'AAAA')).toBe(false)
-  })
-
-  it('reads the message after the signatures', () => {
-    expect([...messageOf(Buffer.from(tx(9, [5, 6]), 'base64'))]).toEqual([5, 6])
-  })
-})
 
 describe('Jupiter Swap v2 client', () => {
   it('builds the order request and parses the response; the key stays in a header', async () => {

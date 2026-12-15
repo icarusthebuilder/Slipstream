@@ -4,6 +4,11 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./swap-validation": "./src/swap-validation.ts"
+  },
+  "dependencies": {
+    "@solana/transaction-messages": "8.6.0",
+    "@solana/transactions": "8.6.0"
   }
 }

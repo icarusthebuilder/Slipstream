@@ -6,7 +6,9 @@ import { loadMarket, requireCoinGecko, type TokenMarket } from '../data/market.t
 import type { Deps } from '../deps.ts'
 import { badRequest, conflict, forbidden, notFound, unavailable } from '../errors.ts'
 import { fromBaseUnits, SOL_DECIMALS, SOL_MINT, toBaseUnits } from '../jupiter.ts'
-import { sameMessage } from '../txguard.ts'
+import { validateSignedSwap } from '../txguard.ts'
+import { decodeSwapTransaction, SwapValidationError } from '@eq/shared/swap-validation'
+import { log } from '../log.ts'
 
 const id = (prefix: string) => `${prefix}_${randomBytes(9).toString('base64url')}`
 const now = () => new Date().toISOString()
@@ -202,6 +204,14 @@ async function prepareSwap(deps: Deps, row: PlanRow, purpose: SwapToSign['purpos
     amount = row.tokensRaw
   }
   const order = await deps.jupiter.order({ inputMint, outputMint, amount, taker: row.wallet })
+  if (!order.requestId || !order.transaction) throw unavailable('Jupiter returned an incomplete quote.', 'invalid_quote')
+  try {
+    decodeSwapTransaction(order.transaction, 'quote')
+  } catch (error) {
+    if (!(error instanceof SwapValidationError)) throw error
+    log('swap_validation_failed', { stage: 'prepare', reason: error.code })
+    throw unavailable(error.message, error.code)
+  }
   const kind = purpose === 'entry_swap' ? 'entry' : 'exit'
   const [existing] = await db
     .select()
@@ -209,9 +219,20 @@ async function prepareSwap(deps: Deps, row: PlanRow, purpose: SwapToSign['purpos
     .where(and(eq(t.orders.planId, row.id), eq(t.orders.kind, kind)))
     .limit(1)
   const fields = { status: 'pending', requestId: order.requestId, builtTx: order.transaction, note: `Waiting for your wallet signature (Jupiter ${order.router ?? 'Swap v2'})` }
-  if (existing) await db.update(t.orders).set(fields).where(eq(t.orders.id, existing.id))
-  else await db.insert(t.orders).values({ id: id('or'), planId: row.id, kind, triggerPriceUsd: null, sellPct: 100, seq: 99, ...fields })
-  return { purpose, requestId: order.requestId!, transaction: order.transaction!, inAmount: order.inAmount, outAmount: order.outAmount, inputMint, outputMint }
+  if (existing) {
+    const updated = await db.update(t.orders).set(fields)
+      .where(and(eq(t.orders.id, existing.id), inArray(t.orders.status, ['pending', 'planned'])))
+      .returning({ id: t.orders.id })
+    if (!updated.length) throw conflict('Check the current order status before preparing another swap.')
+  } else {
+    // Two simultaneous initial exit quotes must share one order just like subsequent quotes.
+    const updated = await db.insert(t.orders)
+      .values({ id: `${kind}_${row.id}`, planId: row.id, kind, triggerPriceUsd: null, sellPct: 100, seq: 99, ...fields })
+      .onConflictDoUpdate({ target: t.orders.id, set: fields, setWhere: inArray(t.orders.status, ['pending', 'planned']) })
+      .returning({ id: t.orders.id })
+    if (!updated.length) throw conflict('Check the current order status before preparing another swap.')
+  }
+  return { purpose, requestId: order.requestId, transaction: order.transaction, inAmount: order.inAmount, outAmount: order.outAmount, inputMint, outputMint, tokenDecimals: row.decimals }
 }
 
 export async function prepareExit(deps: Deps, wallet: string, planId: string): Promise<{ plan: Plan; toSign: SwapToSign | null }> {
@@ -224,17 +245,29 @@ export async function prepareExit(deps: Deps, wallet: string, planId: string): P
 }
 
 /** Sends the wallet-signed swap to Jupiter after checking the wallet changed nothing but signatures. */
-export async function submitSwap(deps: Deps, wallet: string, planId: string, requestId: string, signedTransaction: string): Promise<SwapResult> {
+export async function submitSwap(deps: Deps, wallet: string, planId: string, requestId: string, signedTransaction: string, quoteDigest?: string): Promise<SwapResult> {
   const row = await ownPlan(deps, planId, wallet)
-  if (!deps.jupiter) throw forbidden('Live trading is disabled on this server.', 'live_disabled')
+  if (!deps.jupiter || !deps.cfg.LIVE_TRADING_ENABLED) throw forbidden('Live trading is disabled on this server.', 'live_disabled')
   const { db, t } = deps.database
   const [order] = await db
     .select()
     .from(t.orders)
     .where(and(eq(t.orders.planId, planId), eq(t.orders.requestId, requestId), eq(t.orders.status, 'pending')))
     .limit(1)
-  if (!order || !order.builtTx) throw conflict('No swap is waiting for this signature. Prepare it again.')
-  if (!sameMessage(order.builtTx, signedTransaction)) throw badRequest('The signed transaction differs from the one Jupiter built.', 'tx_mismatch')
+  if (!order || !order.builtTx) {
+    const [pending] = await db.select({ requestId: t.orders.requestId }).from(t.orders)
+      .where(and(eq(t.orders.planId, planId), eq(t.orders.status, 'pending'))).limit(1)
+    if (pending && pending.requestId !== requestId) {
+      log('swap_validation_failed', { stage: 'submit', reason: 'quote_replaced' })
+      throw conflict('A newer quote is waiting for this order.', 'quote_replaced')
+    }
+    throw conflict('No swap is waiting for this signature. Check your order status.')
+  }
+  validateSignedSwap(order.builtTx, signedTransaction, wallet, quoteDigest)
+  const claimed = await db.update(t.orders).set({ status: 'submitting', note: 'Waiting for Jupiter execution confirmation' })
+    .where(and(eq(t.orders.id, order.id), eq(t.orders.requestId, requestId), eq(t.orders.status, 'pending')))
+    .returning({ id: t.orders.id })
+  if (!claimed.length) throw conflict('The order changed. Check its status before continuing.')
   const purpose: SwapToSign['purpose'] = order.kind === 'entry' ? 'entry_swap' : 'exit_swap'
   const result = await deps.jupiter.execute(signedTransaction, requestId)
   if (result.status !== 'Success') {

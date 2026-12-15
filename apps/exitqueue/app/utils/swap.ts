@@ -1,6 +1,7 @@
 import type { Plan, SwapResult, SwapToSign } from '@eq/shared'
 import { api } from './client.ts'
 import { useWallet } from '~/composables/useWallet.ts'
+import { signSwapQuote } from './signSwapQuote.ts'
 
 /**
  * Live mode: the server returns an unsigned Jupiter Swap v2 transaction, the user's wallet signs it
@@ -8,10 +9,11 @@ import { useWallet } from '~/composables/useWallet.ts'
  * Jupiter executes it.
  */
 export async function signAndSubmit(planId: string, toSign: SwapToSign): Promise<SwapResult> {
-  const signedTransaction = await useWallet().signTransaction(toSign.transaction, 'mainnet-beta')
+  const wallet = useWallet()
+  const body = await signSwapQuote(toSign, encoded => wallet.signTransaction(encoded, 'mainnet-beta'))
   return api<SwapResult>(`/plans/${planId}/submit`, {
     method: 'POST',
-    body: { requestId: toSign.requestId, signedTransaction },
+    body,
     timeoutMs: 60_000,
   })
 }
