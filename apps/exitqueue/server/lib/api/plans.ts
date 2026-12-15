@@ -1,4 +1,5 @@
 import { z } from 'zod'
+export const QuoteOptions = z.object({ executionMode: z.enum(['managed', 'phantom_compatible']).optional() }).nullish()
 
 /** Request bodies of the plan routes. Plans need a wallet session (Sign-In With Solana). */
 export const PlanBody = z.object({

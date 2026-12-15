@@ -44,6 +44,8 @@ const EnvSchema = z.object({
   JUPITER_ENABLED: flag(true),
   /** Live (mainnet) swaps signed in the user's wallet. Off by default: paper trading needs nothing. */
   LIVE_TRADING_ENABLED: flag(false),
+  PHANTOM_RECOVERY_ENABLED: flag(false),
+  SOLANA_RPC_URL: z.string().url().default('https://api.mainnet-beta.solana.com'),
   LIVE_MAX_SIZE_USD: z.coerce.number().min(1).max(1000).default(25),
 
   /** Background jobs: guard, paper fills, accuracy sampling. They only call CoinGecko when there is work. */

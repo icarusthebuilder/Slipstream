@@ -1,4 +1,5 @@
-import { api, param } from '../../../../lib/http.ts'
+import { api, param, parseBody } from '../../../../lib/http.ts'
+import { QuoteOptions } from '../../../../lib/api/plans.ts'
 import { prepareExit } from '../../../../lib/services/plans.ts'
 
-export default api((event, deps) => prepareExit(deps, deps.auth.wallet(event).wallet, param(event, 'id')), { limited: true })
+export default api(async (event, deps) => prepareExit(deps, deps.auth.wallet(event).wallet, param(event, 'id'), (await parseBody(event, QuoteOptions))?.executionMode), { limited: true })

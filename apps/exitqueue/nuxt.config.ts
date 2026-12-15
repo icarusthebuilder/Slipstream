@@ -1,3 +1,4 @@
+import { createRequire } from 'node:module'
 import tailwindcss from '@tailwindcss/vite'
 
 // Slipstream: one Nuxt app. The browser app is a SPA (ssr: false); the API lives in server/api/v1
@@ -36,6 +37,8 @@ export default defineNuxtConfig({
     preset: 'node-server',
     // The workspace packages export raw TypeScript: bundle them instead of loading them from node_modules.
     externals: { inline: WORKSPACE },
+    // web3.js imports this CommonJS directory; Node's ESM loader needs its entry file.
+    alias: { 'jayson/lib/client/browser': createRequire(import.meta.url).resolve('jayson/lib/client/browser/index.js') },
     esbuild: { options: { target: 'es2022' } },
   },
   typescript: {

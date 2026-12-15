@@ -235,7 +235,11 @@ export interface PlanDraft {
 }
 
 /** An unsigned transaction for the user's wallet to sign (Jupiter Swap v2). */
+export type ExecutionMode = 'managed' | 'phantom_compatible'
 export interface SwapToSign {
+  executionMode?: ExecutionMode
+  minimumOutAmount?: string
+  maxNetworkFeeLamports?: number
   tokenDecimals: number | null
   purpose: 'entry_swap' | 'exit_swap'
   requestId: string
@@ -248,7 +252,7 @@ export interface SwapToSign {
 
 export interface SwapResult {
   purpose: SwapToSign['purpose']
-  status: 'Success' | 'Failed'
+  status: 'Success' | 'Failed' | 'Pending'
   signature: string | null
   error: string | null
 }
@@ -318,6 +322,7 @@ export interface ChallengeDto {
 }
 
 export interface PublicConfig {
+  phantomRecoveryEnabled?: boolean
   liveTradingEnabled: boolean
   liveMaxSizeUsd: number
   paperStartingCashUsd: number

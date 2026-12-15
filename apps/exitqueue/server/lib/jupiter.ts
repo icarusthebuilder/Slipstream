@@ -102,6 +102,12 @@ export class JupiterClient {
     }
   }
 
+  /** Raw v0 instructions with room reserved for wallet assertions. */
+  async build(input: { inputMint: string; outputMint: string; amount: string; taker: string }): Promise<unknown> {
+    const params = new URLSearchParams({ ...input, transactionVersion: '0', slippageBps: '50', maxBytes: '1060' })
+    return this.call(`/build?${params}`, { headers: this.headers() })
+  }
+
   /** Cached quote (no taker) for the simulator's cross-check; 20 s TTL. */
   quote(inputMint: string, outputMint: string, amount: string): Promise<JupiterOrder> {
     const key = `${inputMint}:${outputMint}:${amount}`

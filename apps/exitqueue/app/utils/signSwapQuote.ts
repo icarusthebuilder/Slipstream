@@ -12,7 +12,8 @@ export async function signSwapQuote(
   try {
     const signed = decodeSwapTransaction(signedTransaction, 'wallet')
     const difference = compareSwapMessages(quote, signed)
-    if (difference) throw new SwapValidationError('tx_mismatch', difference)
+    // Compatible quotes are checked against resolved on-chain account addresses by the server.
+    if (difference && toSign.executionMode !== 'phantom_compatible') throw new SwapValidationError('tx_mismatch', difference)
   } catch (error) {
     if (error instanceof SwapValidationError) {
       console.warn('swap_validation_failed', { stage: 'wallet', reason: error.code, difference: error.difference })

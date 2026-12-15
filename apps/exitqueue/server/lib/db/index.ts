@@ -18,6 +18,7 @@ import * as schema from './schema.ts'
 export type Db = SqliteRemoteDatabase<typeof schema>
 
 export interface Database {
+  atomic(statements: SqlStatement[]): Promise<void>
   db: Db
   t: typeof schema
   migrate(folder?: string): Promise<void>
@@ -26,7 +27,9 @@ export interface Database {
 }
 
 type Method = 'run' | 'all' | 'values' | 'get'
+type SqlStatement = { sql: string; params: unknown[] }
 interface Backend {
+  atomic(statements: SqlStatement[]): Promise<void>
   query(sql: string, params: unknown[], method: Method): Promise<{ rows: unknown[] }>
   exec(sql: string): Promise<void>
   close(): void
@@ -45,6 +48,16 @@ function localBackend(url: string): Backend {
     sqlite.exec('PRAGMA busy_timeout = 5000')
   }
   return {
+    async atomic(statements) {
+      sqlite.exec('BEGIN IMMEDIATE')
+      try {
+        for (const statement of statements) sqlite.prepare(statement.sql).run(...statement.params as SQLInputValue[])
+        sqlite.exec('COMMIT')
+      } catch (error) {
+        sqlite.exec('ROLLBACK')
+        throw error
+      }
+    },
     async query(sql, params, method) {
       const stmt = sqlite.prepare(sql)
       const args = params as SQLInputValue[]
@@ -67,6 +80,9 @@ function localBackend(url: string): Backend {
 function remoteBackend(url: string, authToken?: string): Backend {
   const client: Client = createClient({ url, authToken: authToken || undefined })
   return {
+    async atomic(statements) {
+      await client.batch(statements.map(statement => ({ sql: statement.sql, args: statement.params as never[] })), 'write')
+    },
     async query(sql, params, method) {
       const result = await client.execute({ sql, args: params as never })
       if (method === 'run') return { rows: [] }
@@ -85,6 +101,7 @@ export function createDatabase(url: string, authToken?: string): Database {
   const db = drizzle((sql, params, method) => backend.query(sql, params, method), { schema })
   return {
     db,
+    atomic: statements => backend.atomic(statements),
     t: schema,
     migrate: async (folder?: string) => {
       await migrate(

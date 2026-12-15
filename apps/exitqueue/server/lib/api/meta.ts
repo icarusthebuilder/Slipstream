@@ -45,6 +45,7 @@ export async function status(deps: Deps): Promise<Status> {
 export function publicConfig(deps: Deps): PublicConfig {
   return {
     liveTradingEnabled: deps.cfg.LIVE_TRADING_ENABLED && Boolean(deps.jupiter),
+    phantomRecoveryEnabled: deps.cfg.LIVE_TRADING_ENABLED && deps.cfg.PHANTOM_RECOVERY_ENABLED && deps.recoveryRpcReady && Boolean(deps.jupiter),
     liveMaxSizeUsd: deps.cfg.LIVE_MAX_SIZE_USD,
     paperStartingCashUsd: deps.cfg.PAPER_STARTING_CASH_USD,
     jupiterEnabled: Boolean(deps.jupiter),

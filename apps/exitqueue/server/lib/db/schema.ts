@@ -74,6 +74,7 @@ export const orders = sqliteTable(
     requestId: text('request_id'),
     /** Base64 message of the unsigned Jupiter transaction, to check what comes back signed. */
     builtTx: text('built_tx'),
+    recoveryQuote: text('recovery_quote'),
     note: text('note'),
     seq: integer('seq').notNull().default(0),
   },

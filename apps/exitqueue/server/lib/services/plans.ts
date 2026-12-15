@@ -1,5 +1,10 @@
 import { randomBytes } from 'node:crypto'
-import { and, asc, desc, eq, inArray } from 'drizzle-orm'
+import { and, asc, desc, eq, exists, inArray, notExists } from 'drizzle-orm'
+import type { ExecutionMode } from '@eq/shared'
+import bs58 from 'bs58'
+import { buildRecoveryQuote, type StoredRecoveryQuote } from '../swaps/build.ts'
+import { validateRecoverySwap } from '../swaps/validate.ts'
+import { reconcileRecovery } from '../swaps/reconcile.ts'
 import { PLAN_MIN_SIZE_USD, type GuardEvent, type Order, type Plan, type PlanDraft, type PlanRequest, type Portfolio, type SimResult, type SwapResult, type SwapToSign } from '@eq/shared'
 import { atPrice, buyNow, exitScore, fillNow, maxSafeSize, replay, solveStop, takeProfitTranches, type Market } from '@eq/sim'
 import { loadMarket, requireCoinGecko, type TokenMarket } from '../data/market.ts'
@@ -158,7 +163,7 @@ async function anchorOrders(deps: Deps, row: PlanRow, entryPrice: number): Promi
 }
 
 /** Paper: fills the entry at the simulated price. Live: returns the Jupiter swap for the wallet to sign. */
-export async function activatePlan(deps: Deps, wallet: string, planId: string): Promise<{ plan: Plan; toSign: SwapToSign | null }> {
+export async function activatePlan(deps: Deps, wallet: string, planId: string, mode: ExecutionMode = 'managed'): Promise<{ plan: Plan; toSign: SwapToSign | null }> {
   const row = await ownPlan(deps, planId, wallet)
   if (row.status !== 'draft') throw conflict('This plan is already active or closed.')
   const { db, t } = deps.database
@@ -180,20 +185,24 @@ export async function activatePlan(deps: Deps, wallet: string, planId: string): 
       .where(and(eq(t.orders.planId, planId), eq(t.orders.kind, 'entry')))
     return { plan: await getPlan(deps, planId), toSign: null }
   }
-  return { plan: await getPlan(deps, planId), toSign: await prepareSwap(deps, row, 'entry_swap') }
+  return { plan: await getPlan(deps, planId), toSign: await prepareSwap(deps, row, 'entry_swap', mode) }
 }
 
 /** Builds the Jupiter Swap v2 transaction for a live entry (SOL → token) or exit (token → SOL). */
-async function prepareSwap(deps: Deps, row: PlanRow, purpose: SwapToSign['purpose']): Promise<SwapToSign> {
+async function prepareSwap(deps: Deps, row: PlanRow, purpose: SwapToSign['purpose'], mode: ExecutionMode): Promise<SwapToSign> {
   if (!deps.jupiter || !deps.cfg.LIVE_TRADING_ENABLED) throw forbidden('Live trading is disabled on this server.', 'live_disabled')
   const { db, t } = deps.database
   let inputMint: string
   let outputMint: string
   let amount: string
-  if (purpose === 'entry_swap') {
+  if (mode === 'phantom_compatible' && !(deps.cfg.PHANTOM_RECOVERY_ENABLED && deps.recoveryRpcReady)) throw unavailable('Phantom-compatible routing is unavailable.')
+  let sol = 0
+  if (purpose === 'entry_swap' || mode === 'phantom_compatible') {
     const prices = await requireCoinGecko(deps.coingecko).simplePrice(['solana'])
-    const sol = Number((prices.data as any)?.solana?.usd)
+    sol = Number((prices.data as any)?.solana?.usd)
     if (!(sol > 0)) throw unavailable('SOL price is unavailable right now.')
+  }
+  if (purpose === 'entry_swap') {
     inputMint = SOL_MINT
     outputMint = row.mint
     amount = toBaseUnits(row.sizeUsd / sol, SOL_DECIMALS)
@@ -203,7 +212,9 @@ async function prepareSwap(deps: Deps, row: PlanRow, purpose: SwapToSign['purpos
     outputMint = SOL_MINT
     amount = row.tokensRaw
   }
-  const order = await deps.jupiter.order({ inputMint, outputMint, amount, taker: row.wallet })
+  const input = { inputMint, outputMint, amount, taker: row.wallet }
+  const compatible = mode === 'phantom_compatible' ? await buildRecoveryQuote(deps.jupiter, deps.rpc, input, sol) : null
+  const order = compatible ?? await deps.jupiter.order(input)
   if (!order.requestId || !order.transaction) throw unavailable('Jupiter returned an incomplete quote.', 'invalid_quote')
   try {
     decodeSwapTransaction(order.transaction, 'quote')
@@ -218,7 +229,7 @@ async function prepareSwap(deps: Deps, row: PlanRow, purpose: SwapToSign['purpos
     .from(t.orders)
     .where(and(eq(t.orders.planId, row.id), eq(t.orders.kind, kind)))
     .limit(1)
-  const fields = { status: 'pending', requestId: order.requestId, builtTx: order.transaction, note: `Waiting for your wallet signature (Jupiter ${order.router ?? 'Swap v2'})` }
+  const fields = { status: 'pending', requestId: order.requestId, tx: null, builtTx: order.transaction, recoveryQuote: compatible ? JSON.stringify(compatible.recovery) : null, note: `Waiting for your wallet signature (Jupiter ${order.router ?? 'Swap v2'})` }
   if (existing) {
     const updated = await db.update(t.orders).set(fields)
       .where(and(eq(t.orders.id, existing.id), inArray(t.orders.status, ['pending', 'planned'])))
@@ -232,13 +243,14 @@ async function prepareSwap(deps: Deps, row: PlanRow, purpose: SwapToSign['purpos
       .returning({ id: t.orders.id })
     if (!updated.length) throw conflict('Check the current order status before preparing another swap.')
   }
-  return { purpose, requestId: order.requestId, transaction: order.transaction, inAmount: order.inAmount, outAmount: order.outAmount, inputMint, outputMint, tokenDecimals: row.decimals }
+  return { purpose, requestId: order.requestId, transaction: order.transaction, inAmount: order.inAmount, outAmount: order.outAmount, inputMint, outputMint, tokenDecimals: row.decimals,
+    executionMode: mode, minimumOutAmount: compatible?.minimumOutAmount, maxNetworkFeeLamports: compatible?.maxNetworkFeeLamports }
 }
 
-export async function prepareExit(deps: Deps, wallet: string, planId: string): Promise<{ plan: Plan; toSign: SwapToSign | null }> {
+export async function prepareExit(deps: Deps, wallet: string, planId: string, mode: ExecutionMode = 'managed'): Promise<{ plan: Plan; toSign: SwapToSign | null }> {
   const row = await ownPlan(deps, planId, wallet)
   if (row.status !== 'active') throw conflict('Only an active plan can be exited.')
-  if (row.mode === 'live') return { plan: await getPlan(deps, planId), toSign: await prepareSwap(deps, row, 'exit_swap') }
+  if (row.mode === 'live') return { plan: await getPlan(deps, planId), toSign: await prepareSwap(deps, row, 'exit_swap', mode) }
   const m = await loadMarket(requireCoinGecko(deps.coingecko), row.mint)
   await closePaper(deps, row, m, 'exit', 'Manual exit at the simulated fill')
   return { plan: await getPlan(deps, planId), toSign: null }
@@ -263,12 +275,27 @@ export async function submitSwap(deps: Deps, wallet: string, planId: string, req
     }
     throw conflict('No swap is waiting for this signature. Check your order status.')
   }
-  validateSignedSwap(order.builtTx, signedTransaction, wallet, quoteDigest)
-  const claimed = await db.update(t.orders).set({ status: 'submitting', note: 'Waiting for Jupiter execution confirmation' })
-    .where(and(eq(t.orders.id, order.id), eq(t.orders.requestId, requestId), eq(t.orders.status, 'pending')))
+  let signature: string | null = null
+  if (order.recoveryQuote) {
+    if (!(deps.cfg.PHANTOM_RECOVERY_ENABLED && deps.recoveryRpcReady)) throw unavailable('Phantom-compatible routing is unavailable.')
+    const quote: StoredRecoveryQuote = JSON.parse(order.recoveryQuote)
+    const tx = await validateRecoverySwap(deps.rpc, order.builtTx, signedTransaction, wallet, quote)
+    signature = bs58.encode(tx.signatures[0]!)
+  } else validateSignedSwap(order.builtTx, signedTransaction, wallet, quoteDigest)
+  const activePlan = exists(db.select({ id: t.plans.id }).from(t.plans).where(and(eq(t.plans.id, planId), eq(t.plans.status, order.kind === 'entry' ? 'draft' : 'active'))))
+  const claimed = await db.update(t.orders).set({ status: 'submitting', tx: signature, note: 'Awaiting swap confirmation' })
+    .where(and(eq(t.orders.id, order.id), eq(t.orders.requestId, requestId), eq(t.orders.status, 'pending'), activePlan))
     .returning({ id: t.orders.id })
   if (!claimed.length) throw conflict('The order changed. Check its status before continuing.')
   const purpose: SwapToSign['purpose'] = order.kind === 'entry' ? 'entry_swap' : 'exit_swap'
+  if (signature) {
+    try {
+      await deps.rpc.sendRawTransaction(Buffer.from(signedTransaction, 'base64'), { skipPreflight: false, preflightCommitment: 'confirmed', maxRetries: 2 })
+      return await reconcileRecovery(deps, { ...order, tx: signature })
+    } catch {
+      return { purpose, signature, status: 'Pending', error: null }
+    }
+  }
   const result = await deps.jupiter.execute(signedTransaction, requestId)
   if (result.status !== 'Success') {
     await db.update(t.orders).set({ status: 'planned', note: `Swap failed: ${result.error ?? 'unknown error'}` }).where(eq(t.orders.id, order.id))
@@ -392,7 +419,9 @@ export async function cancelPlan(deps: Deps, wallet: string, planId: string): Pr
   const row = await ownPlan(deps, planId, wallet)
   if (row.status !== 'draft') throw conflict('Only a draft can be cancelled. Use "Exit now" for an active plan.')
   const { db, t } = deps.database
-  await db.update(t.plans).set({ status: 'cancelled', closedAt: now() }).where(eq(t.plans.id, planId))
+  const submitting = db.select({ id: t.orders.id }).from(t.orders).where(and(eq(t.orders.planId, planId), eq(t.orders.status, 'submitting')))
+  const cancelled = await db.update(t.plans).set({ status: 'cancelled', closedAt: now() }).where(and(eq(t.plans.id, planId), eq(t.plans.status, 'draft'), notExists(submitting))).returning({ id: t.plans.id })
+  if (!cancelled.length) throw conflict('Awaiting swap confirmation. Check the plan before cancelling.')
   await db.update(t.orders).set({ status: 'cancelled' }).where(eq(t.orders.planId, planId))
   return getPlan(deps, planId)
 }

@@ -41,16 +41,16 @@ export class Scheduler {
   start(): void {
     if (!this.deps.cfg.JOBS_ENABLED) {
       log('jobs_disabled', { hint: 'set JOBS_ENABLED=true for paper fills, the guard and accuracy sampling' })
-      return
     }
-    for (const job of this.jobs.filter((j) => j.ready)) {
+    const enabled = this.jobs.filter(j => j.ready && (this.deps.cfg.JOBS_ENABLED || j.name === 'swap-confirmations'))
+    for (const job of enabled) {
       const task = cron.schedule(job.schedule, () => void this.trigger(job.name), { timezone: 'UTC', name: job.name })
       this.tasks.push(task)
     }
-    log('jobs_started', { jobs: this.jobs.filter((j) => j.ready).map((j) => j.name) })
+    log('jobs_started', { jobs: enabled.map(j => j.name) })
     // Catch up right away instead of waiting for the first tick, but only for the frequent
     // (seconds-level) jobs: the hourly accuracy sampler should not run on every restart or reload.
-    for (const job of this.jobs.filter((j) => j.ready && j.schedule.trim().split(/s+/).length === 6)) void this.trigger(job.name)
+    for (const job of enabled.filter(j => j.schedule.trim().split(/\s+/).length === 6)) void this.trigger(job.name)
   }
 
   /** Runs a job now unless it is already running. */
@@ -84,7 +84,7 @@ export async function jobStatuses(deps: Deps, jobs: Job[]): Promise<JobStatus[]>
         .limit(1)
       return {
         name: job.name,
-        enabled: deps.cfg.JOBS_ENABLED && job.ready,
+        enabled: job.ready && (deps.cfg.JOBS_ENABLED || job.name === 'swap-confirmations'),
         schedule: job.schedule,
         lastRunAt: last?.startedAt ?? null,
         lastOk: last?.ok ?? null,
