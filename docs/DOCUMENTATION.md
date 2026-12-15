@@ -366,7 +366,7 @@ NEXT_PUBLIC_API_URL=http://localhost:8788/api/v1
 - `exitScore.test.ts`
 - Jupiter client tests with mocked fetch
 
-**Deploy:** free tiers only: one Render free web service (Docker: pages, API and jobs) kept awake by an uptime ping, and Turso free for the database. Railway and Vercel from the original spec were dropped (Railway is paid after the trial; one Nuxt server replaces the separate web host).
+**Deploy:** one Docker image (pages, API and jobs in a single Nuxt server). The live app runs on Railway, rebuilt from the `Dockerfile` on each push to `main`. The database is a local SQLite file on a volume, or Turso through a `libsql://` URL.
 
 **Demo (≤ 3:00):**
 | Time | Scene |

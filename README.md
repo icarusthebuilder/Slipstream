@@ -131,26 +131,10 @@ Migrations run at start.
 The live app runs this image on [Railway](https://railway.com), which rebuilds it from the `Dockerfile` on every push
 to `main`.
 
-### Free deploy ($0: Render + Turso + an uptime ping)
+After a deploy, check it the same way:
 
-Every piece runs on a free tier. CoinGecko uses the hackathon's free Analyst key. A free Demo key also
-works, but holder PnL is then unavailable and the queue is marked "reduced". Jupiter is keyless.
-
-1. **Database:** create a free [Turso](https://turso.tech) database and a token:
-   `turso db create slipstream`, `turso db show slipstream --url`, `turso db tokens create slipstream`.
-2. **Host:** push this repository to GitHub, then in [Render](https://render.com) choose
-   **New → Blueprint** and pick the repository. `render.yaml` creates one free Docker web service.
-3. **Secrets:** in the Render dashboard set
-   - `COINGECKO_API_KEY`
-   - `DATABASE_URL` (the `libsql://…` URL)
-   - `DATABASE_AUTH_TOKEN`
-   - `PUBLIC_URL` (the `https://….onrender.com` URL)
-4. **Keep it awake:** free Render services sleep after 15 minutes without traffic, which also pauses
-   the background jobs. Add a free monitor on [cron-job.org](https://cron-job.org) or UptimeRobot that
-   requests `https://….onrender.com/api/v1/health` every 10 minutes.
-5. **Check:**
-   - `/api/v1/health/ready` returns `{"ok":true,"db":true}`.
-   - `BASE_URL=https://….onrender.com npm run e2e:paper` passes. It uses paper money only.
+- `/api/v1/health/ready` returns `{"ok":true,"db":true}`.
+- `BASE_URL=https://your.domain npm run e2e:paper` passes. It uses paper money only.
 
 ## Architecture
 
@@ -176,7 +160,7 @@ apps/exitqueue    Nuxt 4 full-stack app (SPA mode)
 ```
 
 The model, its weights (versioned) and every assumption are on the in-app **Methodology** page and in
-[docs/DOCUMENTATION.md](docs/DOCUMENTATION.md).
+[docs/DOCUMENTATION.md](docs/DOCUMENTATION.md). The product language is in [docs/LORE.md](docs/LORE.md).
 
 ### The model in one paragraph
 
