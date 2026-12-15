@@ -11,24 +11,44 @@ Slipstream helps Solana traders see how much liquidity may still be available wh
 
 Built for the **Long Tail** hackathon (CoinGecko × Superteam Earn), **Trading & Financial Markets** track.
 
-- Live app: _add URL after deploy_
-- Demo video (≤ 3 min): _add link_
+- **Live app:** https://slipstream-production-6cd391d0.up.railway.app/
+- **Demo video (≤ 3 min):** _link to be added_
+- **Built during the hackathon:** a new project, first commit on 8 December 2026. See [Adapted utilities](#adapted-utilities) for the pieces reused from earlier work.
 
-![Token page: exit simulator, liquidity map and exit queue](docs/screenshots/token.png)
+**Try it in a minute:** open the live app, pick a token under *Trending on Solana*, and move the position size and stop sliders in the exit simulator. To paper trade, connect a Solana wallet (it signs a free login message, no transaction) and press **Build an exit plan**.
+
+![Token page: exit simulator, liquidity map, Jupiter cross-check and sell pressure](docs/screenshots/token.png)
 
 ![Home: trending Solana tokens with $1K buy impact and Exit Score](docs/screenshots/home.png)
 
-## Are the numbers right?
+## Are the numbers right, and is the risk handled?
 
-The track asks whether the numbers are right and whether the risk is visible. Slipstream checks itself two ways:
+This is the track's question. Slipstream answers it in the product, not only in this file.
+
+**The numbers are checked two ways:**
 
 - **Jupiter cross-check (every simulation).** For the same USD buy, the simulator's pool model is compared with a live
-  Jupiter Swap v2 quote over all routes. On the tokens we tested, the model was within −0.1% to +1.7% of Jupiter.
+  Jupiter Swap v2 quote over all routes, and the difference is shown under the simulator. On the six trending tokens
+  checked on 15 December 2026, with $100 and $1,000 buys, the model was within −1.2% to +4.0% of Jupiter's quote.
 - **Accuracy page (real trades only).** Every hour a job takes real sells of $300 or more on trending Solana pools,
   predicts each one's price impact from the pools before it, and compares with the price right after it. Predicted vs
-  actual is plotted at `/accuracy` with the mean and median absolute error. Nothing on that page is simulated.
+  actual is plotted at [`/accuracy`](https://slipstream-production-6cd391d0.up.railway.app/accuracy) with the mean and
+  median absolute error and the error per DEX. On 16 December 2026 the live page showed a mean absolute error of
+  1.43 percentage points and a median of 0.92 over 1,415 sampled sells. Nothing on that page is simulated.
 
 ![Accuracy page: predicted vs actual impact of real sells](docs/screenshots/accuracy.png)
+
+**The risk is handled in the flow:**
+
+- **Paper first.** Paper trading is the default. It uses live CoinGecko prices and simulated fills, with no funds.
+- **Loss is shown before entry.** The simulator shows the loss at the stop price next to the estimated loss after
+  other holders sell, and the largest position size that stays within the trader's loss limit.
+- **Live mode is capped and explicit.** It is off unless the operator enables it, each plan is capped by
+  `LIVE_MAX_SIZE_USD` (default $25), and the trader must tick a real-money confirmation.
+- **The server never holds keys.** Every swap is signed in the trader's wallet. The server rejects a signed
+  transaction that differs from the reviewed quote (see [How Solana is used](#how-solana-is-used)).
+- **Limits are stated.** Approximated pools and reduced-accuracy queues are labelled in the UI and listed under
+  [Limits](#limits-stated-plainly).
 
 ## How CoinGecko API is used
 
@@ -57,9 +77,17 @@ CoinGecko data is never exported: the API only returns what each screen shows.
 - **Sign-In With Solana.** Your wallet (any Wallet Standard wallet: Phantom, Solflare, Backpack…) signs a one-time
   message; the server verifies the ed25519 signature and opens a session. No keys or funds ever reach the server.
 - **Live swaps through Jupiter Swap v2.** In live mode the server asks Jupiter for an order with your wallet as
-  `taker`; your wallet signs the transaction in the browser; the server checks that the signed message bytes are exactly
-  the ones Jupiter built (only signatures may differ) and calls `/swap/v2/execute`. Entry is SOL → token; "Exit now" is
-  token → SOL. Every swap links to Solscan.
+  `taker`; your wallet signs the transaction in the browser; the server checks that the signed message matches the one
+  Jupiter built, verifies the wallet's ed25519 signature, and calls `/swap/v2/execute`. Entry is SOL → token; "Exit now"
+  is token → SOL. Every swap links to Solscan.
+- **Wallets that rewrite transactions (Phantom).** Some wallets add their own guard instructions before signing, which
+  changes the message. With `PHANTOM_RECOVERY_ENABLED=true` the server builds the swap itself from Jupiter's
+  instructions and shows a replacement quote for review. A signed transaction is accepted only if the payer, blockhash,
+  accounts, permissions and swap instructions are unchanged, any added instruction is a known read-only wallet
+  assertion, the network fee stays under the displayed limit, and a Solana RPC simulation succeeds. It is then sent
+  through `SOLANA_RPC_URL`.
+- **Fills come from the chain.** A live order is marked filled only after its transaction is finalized and the
+  wallet's actual SOL and token balance changes match the quote. Order progress is streamed to the plan page.
 - **On-chain data.** Pools, holders and trades are Solana on-chain data (via CoinGecko), and all addresses link to
   Solscan.
 - **Guardrails.** Live trading is off unless `LIVE_TRADING_ENABLED=true`, size is capped by `LIVE_MAX_SIZE_USD`
@@ -71,7 +99,7 @@ CoinGecko data is never exported: the API only returns what each screen shows.
 Requires Node.js ≥ 22.16 (it uses the built-in `node:sqlite`) and a CoinGecko API key with on-chain access.
 
 ```bash
-git clone <this repo> exitqueue && cd exitqueue
+git clone https://github.com/riadinadiroh8585y-alt/Slipstream.git && cd Slipstream
 npm install
 cp .env.example .env        # then set COINGECKO_API_KEY
 npm run dev                 # Nuxt: pages and API on http://127.0.0.1:5174
@@ -93,12 +121,15 @@ npm run build && npm start # production build (.output/) served by Nitro
 **Production:** one Docker image runs the Nuxt server (Nitro), which serves the API and the SPA:
 
 ```bash
-docker build -t exitqueue .
-docker run -p 8788:8788 --env-file .env -e PUBLIC_URL=https://your.domain exitqueue
+docker build -t slipstream .
+docker run -p 8788:8788 --env-file .env -e PUBLIC_URL=https://your.domain slipstream
 ```
 
 Use a Turso database (`DATABASE_URL=libsql://…`, `DATABASE_AUTH_TOKEN`) or mount a volume on `/app/data`.
 Migrations run at start.
+
+The live app runs this image on [Railway](https://railway.com), which rebuilds it from the `Dockerfile` on every push
+to `main`.
 
 ### Free deploy ($0: Render + Turso + an uptime ping)
 
@@ -106,7 +137,7 @@ Every piece runs on a free tier. CoinGecko uses the hackathon's free Analyst key
 works, but holder PnL is then unavailable and the queue is marked "reduced". Jupiter is keyless.
 
 1. **Database:** create a free [Turso](https://turso.tech) database and a token:
-   `turso db create exitqueue`, `turso db show exitqueue --url`, `turso db tokens create exitqueue`.
+   `turso db create slipstream`, `turso db show slipstream --url`, `turso db tokens create slipstream`.
 2. **Host:** push this repository to GitHub, then in [Render](https://render.com) choose
    **New → Blueprint** and pick the repository. `render.yaml` creates one free Docker web service.
 3. **Secrets:** in the Render dashboard set
@@ -132,15 +163,16 @@ packages/core     CoinGecko client (throttle, TTL cache, Sourced<T>), Solana hel
 packages/shared   API DTO types shared by the API and the web app
 packages/sim      Pure, deterministic model: pools (CPMM), exit queue, replay, max safe size,
                   Exit Score, stop solver, take-profit tranches  (unit-tested)
-apps/exitqueue   Nuxt 4 full-stack app (SPA mode)
+apps/exitqueue    Nuxt 4 full-stack app (SPA mode)
   app/            Vue pages (Home, Token, Plan builder, Plan, Portfolio, Accuracy, Methodology),
                   components, Wallet Standard + Sign-In With Solana composables, Tailwind 4 theme
   server/api/v1/  Nitro server routes: tokens, simulate, trending, plans, paper portfolio, auth,
-                  SSE plan events, accuracy, methodology
+                  SSE plan events and swap progress, accuracy, methodology
   server/plugins  boot: database migrations, dependencies, background jobs
                   (paper fills 15 s, guard 30 s, accuracy hourly)
   server/lib/     framework-free services: CoinGecko market loader, plan engine, Jupiter Swap v2
-                  client, txguard, session auth, Drizzle/libSQL schema
+                  client, signed-swap validation and on-chain fill reconciliation (swaps/, txguard),
+                  session auth, Drizzle/libSQL schema
 ```
 
 The model, its weights (versioned) and every assumption are on the in-app **Methodology** page and in
