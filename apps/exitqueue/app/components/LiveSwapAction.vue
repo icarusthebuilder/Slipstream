@@ -4,6 +4,7 @@ import type { SwapToSign } from '@eq/shared'
 import { useSession } from '~/composables/useSession.ts'
 import { SwapValidationError, swapValidationMessages } from '@eq/shared/swap-validation'
 import { watchSwap } from '~/utils/watchSwap.ts'
+import { solscan } from '~/utils/format.ts'
 import { api, ApiRequestError } from '~/utils/client.ts'
 import { signAndSubmit, type ActionResult } from '~/utils/swap.ts'
 
@@ -94,7 +95,7 @@ async function advance(): Promise<void> {
     <p v-if="error" role="alert" class="mb-3 rounded-lg border border-critical p-3 text-sm">{{ error }}</p>
     <p v-if="awaiting" role="status">
       {{ checkingFill ? 'Swap confirmed · checking fill details' : 'Awaiting confirmation on Solana…' }}
-      <a class="underline" :href="`https://solscan.io/tx/${awaiting}`" target="_blank" rel="noopener noreferrer">View transaction</a>
+      <a class="underline" :href="solscan('tx', awaiting)" target="_blank" rel="noopener noreferrer">View transaction</a>
     </p>
     <div v-if="quote" role="status" class="mb-3 text-sm">
       <p>Pay <b>{{ action === 'activate' ? quantity(quote.inAmount, 9, 'SOL') : quantity(quote.inAmount, quote.tokenDecimals, symbol) }}</b></p>
