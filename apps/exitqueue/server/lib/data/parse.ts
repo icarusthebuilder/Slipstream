@@ -3,7 +3,7 @@ import type { PoolInput, HolderInput } from '@eq/sim'
 
 /**
  * Parsers for CoinGecko onchain responses: they keep only the fields ExitQueue uses.
- * Field names verified with `npm run probe` (see docs/DATA-NOTES.md).
+ * Field names verified with `npm run probe`.
  * Parts adapted from Who Got Paid (apps/api/src/pipeline/parse.ts, measure.ts).
  */
 

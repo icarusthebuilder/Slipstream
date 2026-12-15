@@ -12,7 +12,6 @@ Slipstream helps Solana traders see how much liquidity may still be available wh
 Built for the **Long Tail** hackathon (CoinGecko × Superteam Earn), **Trading & Financial Markets** track.
 
 - **Live app:** https://slipstream.up.railway.app/
-- **Demo video (≤ 3 min):** _link to be added_
 - **Built during the hackathon:** a new project, first commit on 8 December 2026. See [Adapted utilities](#adapted-utilities) for the pieces reused from earlier work.
 
 **Try it in a minute:** open the live app, pick a token under *Trending on Solana*, and move the position size and stop sliders in the exit simulator. To paper trade, connect a Solana wallet (it signs a free login message, no transaction) and press **Build an exit plan**.
@@ -159,8 +158,8 @@ apps/exitqueue    Nuxt 4 full-stack app (SPA mode)
                   session auth, Drizzle/libSQL schema
 ```
 
-The model, its weights (versioned) and every assumption are on the in-app **Methodology** page and in
-[docs/DOCUMENTATION.md](docs/DOCUMENTATION.md). The product language is in [docs/LORE.md](docs/LORE.md).
+The model, its weights (versioned) and every assumption are on the in-app
+[**Methodology**](https://slipstream.up.railway.app/methodology) page.
 
 ### The model in one paragraph
 
