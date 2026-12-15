@@ -4,7 +4,6 @@ import { ref, watch } from 'vue'
 import { usePageReveal } from '~/composables/usePageReveal.ts'
 import type { Methodology } from '@eq/shared'
 import { api } from '~/utils/client.ts'
-import Attribution from '~/components/Attribution.vue'
 import PageState from '~/components/PageState.vue'
 import { useApi } from '~/composables/useApi.ts'
 
@@ -101,7 +100,6 @@ watch(guide, (element) => {
             <details><summary>Data sources</summary>
               <dl class="method-sources"><div v-for="[path, purpose] in endpoints" :key="path"><dt>{{ path }}</dt><dd>{{ purpose }}</dd></div></dl>
               <p>Live swaps and cross-check quotes use Jupiter Swap v2 via /swap/v2/order and /swap/v2/execute.</p>
-              <Attribution compact />
             </details>
           </section>
         </div>

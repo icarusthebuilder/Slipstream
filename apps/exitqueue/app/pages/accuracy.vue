@@ -56,7 +56,6 @@ usePageReveal(page)
         </section>
       </div>
     </PageState>
-    <Attribution compact />
   </div>
 </template>
 

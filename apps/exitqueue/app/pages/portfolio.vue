@@ -80,7 +80,6 @@ const planLink = (id: string) => ({ path: `/plans/${id}`, query: demo.value ? { 
           <time :datetime="plan.createdAt">{{ ago(plan.createdAt) }}</time>
         </li></ul>
       </section>
-      <Attribution compact />
     </div>
   </PageState>
 </template>

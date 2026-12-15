@@ -3,7 +3,6 @@ import type { Plan } from '@eq/shared'
 import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { api, ApiRequestError } from '~/utils/client.ts'
-import Attribution from '~/components/Attribution.vue'
 import EventTimeline, { type TimelineItem } from '~/components/EventTimeline.vue'
 import OrdersTable from '~/components/OrdersTable.vue'
 import PageState from '~/components/PageState.vue'
@@ -151,7 +150,6 @@ async function tighten() {
           <div class="guard-timeline mt-3"><EventTimeline :items="timeline" /></div>
         </section>
       </div>
-      <Attribution v-if="!preview" compact />
     </div>
   </PageState>
 </template>

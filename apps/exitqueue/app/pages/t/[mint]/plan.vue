@@ -3,7 +3,6 @@ import { PLAN_MIN_SIZE_USD, type Plan, type PlanDraft, type PlanMode, type Token
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api, ApiRequestError } from '~/utils/client.ts'
-import Attribution from '~/components/Attribution.vue'
 import ExitScoreBadge from '~/components/ExitScoreBadge.vue'
 import LiveWarning from '~/components/LiveWarning.vue'
 import OrdersTable from '~/components/OrdersTable.vue'
@@ -230,7 +229,6 @@ async function activate() {
           }}
         </button>
         <NuxtLink v-if="snapshot" :to="{ path: `/plans/demo-${snapshot.header.mint}`, query: { market: 'demo' } }" class="btn btn-primary mt-4">Preview active plan</NuxtLink>
-        <Attribution v-if="!snapshot" compact />
       </section></div>
     </div>
   </PageState>

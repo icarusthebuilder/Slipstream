@@ -3,7 +3,6 @@ import type { ExitQueue, LiquidityMap, SimRequest, SimResult, TokenHeader } from
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api, ApiRequestError } from '~/utils/client.ts'
-import Attribution from '~/components/Attribution.vue'
 import ExitScoreBadge from '~/components/ExitScoreBadge.vue'
 import LiquidityMapView from '~/components/LiquidityMap.vue'
 import PageState from '~/components/PageState.vue'
@@ -118,7 +117,6 @@ const flags = computed(() => {
       <div class="token-workspace">
         <div class="token-simulator" data-reveal>
           <SimulatorPanel :preview="preview" :mint="mint" :symbol="h.symbol" @result="sim = $event" />
-          <Attribution v-if="!snapshot" compact />
         </div>
 
         <section data-reveal class="card token-depth">
@@ -143,7 +141,6 @@ const flags = computed(() => {
           </PageState>
         </section>
       </div>
-      <Attribution v-if="!snapshot" compact />
     </div>
   </PageState>
 </template>

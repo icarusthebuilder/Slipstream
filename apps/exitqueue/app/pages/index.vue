@@ -4,7 +4,6 @@ import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api, ApiRequestError } from '~/utils/client.ts'
 import { useHomeMotion } from '~/composables/useHomeMotion.ts'
-import Attribution from '~/components/Attribution.vue'
 import HomeMarketList from '~/components/HomeMarketList.vue'
 import PageState from '~/components/PageState.vue'
 import { useApi } from '~/composables/useApi.ts'
@@ -98,7 +97,6 @@ const featured = computed(() => trending.data.value?.items[0])
       </div>
       <PageState v-else :loading="trending.loading.value" :error="null" :empty="!trending.data.value?.items.length" empty-text="No trending pools right now.">
         <HomeMarketList :demo="demoMarket" :pools="trending.data.value?.items ?? []" />
-        <Attribution v-if="!demoMarket" compact />
       </PageState>
     </section>
   </div>

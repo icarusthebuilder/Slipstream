@@ -32,7 +32,7 @@ The track asks whether the numbers are right and whether the risk is visible. Sl
 
 ## How CoinGecko API is used
 
-All market data comes from the CoinGecko on-chain API (GeckoTerminal data). Every data set in the UI carries the
+All market data comes from the CoinGecko on-chain API (GeckoTerminal data). The shared page footer carries the
 attribution "Powered by CoinGecko API · On-chain data provided by GeckoTerminal", and API responses list the endpoints
 each number came from (`sources`).
 
